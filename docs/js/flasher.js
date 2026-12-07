@@ -277,6 +277,7 @@ export function initFlasher(hooks) {
     p.reject(e);
   });
 
+  status(''); // replaces the "scripts did not load" hint in index.html
   if (!usbSupported) {
     status('当前浏览器不支持 WebUSB，不能在网页上烧录。请用电脑版 Chrome 或 Edge。', 'warning');
   }

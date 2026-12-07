@@ -3,7 +3,7 @@
 
     python tools/export_web_firmware.py [firmware.bin] [out_dir]
 
-defaults: .pio/build/stlink/firmware.bin -> docs/firmware/
+defaults: .pio/build/dfu/firmware.bin -> docs/firmware/
 Writes out_dir/firmware.bin (raw image for 0x08000000, DFU suffix removed) and
 out_dir/manifest.json, which the page reads to show the version and to verify the download.
 The CI workflow (.github/workflows/pages.yml) runs this on every push to master; run it by hand
@@ -28,7 +28,7 @@ def git(*args):
 
 
 def main():
-    src = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".pio/build/stlink/firmware.bin"
+    src = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".pio/build/dfu/firmware.bin"
     out = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "docs/firmware"
     data = src.read_bytes()
     if len(data) > 16 and data[-8:-5] == b"UFD" and data[-5] == 16:

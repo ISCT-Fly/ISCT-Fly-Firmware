@@ -58,7 +58,7 @@
           <input type="file" id="fw-file" accept=".bin,application/octet-stream" hidden>
         </div>
         <div class="meter fw-progress" id="fw-progress" hidden><span></span></div>
-        <p class="fw-status" id="fw-status" aria-live="polite"></p>
+        <p class="fw-status" id="fw-status" aria-live="polite" data-s="warning">页面脚本还没有加载。按钮一直是灰色的话，按 Cmd+Shift+R（Windows：Ctrl+F5）强制刷新。</p>
       </div>
     </div>
     <p class="hint">板子已连接时一键完成：网页让板子进入 Bootloader，擦除、写入、读回校验，板子重启后自动重新连接，大约 15 秒。第一次烧录时浏览器会弹窗，选择 “STM32 BOOTLOADER” 即可，以后不再询问。全新的空白板子，或固件跑不起来时：按住 BOOT 插上 USB，再点按钮。烧录中途断开也不会变砖，按住 BOOT 重新插 USB 再烧一次就好。</p>

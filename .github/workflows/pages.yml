@@ -50,6 +50,12 @@ jobs:
           mkdir -p _site
           cp -r docs/. _site/
           python tools/export_web_firmware.py .pio/build/stlink/firmware.bin _site/firmware
+          # GitHub Pages lets browsers cache files for 10 minutes: version every script and
+          # stylesheet URL so a new index.html never runs with an old cached app.js
+          v="${GITHUB_SHA::7}"
+          sed -i -E "s#href=\"style\.css\"#href=\"style.css?v=$v\"#; s#src=\"js/app\.js\"#src=\"js/app.js?v=$v\"#" _site/index.html
+          sed -i -E "s#(from '\./[A-Za-z0-9_-]+\.js)'#\1?v=$v'#g" _site/js/*.js
+          grep -q "app.js?v=$v" _site/index.html
 
       - name: Keep the binary with the run
         uses: actions/upload-artifact@v7

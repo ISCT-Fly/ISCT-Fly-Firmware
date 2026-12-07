@@ -11,7 +11,9 @@
 
 “最新固件”就是 `master` 分支最新一次提交编译出来的：每次推送到 `master`，GitHub Actions（`.github/workflows/pages.yml`）会跑单元测试、编译固件，把 `firmware.bin` 和网页一起发布到 GitHub Pages。所以改完代码 `git push`，一两分钟后网页上就能烧到新版本。网页会显示板子上的固件和最新发布各是哪个提交（`git` 短哈希），不一致时提示“有新版本”。
 
-**什么时候需要按键**：全新的空白板子（芯片里没有程序），或者烧进去的固件跑不起来（连不上串口）。这时按住 BOOT（SW3）插上 USB，等 2 秒松开，板子就停在 ROM Bootloader 里，再点网页上的烧录按钮。Bootloader 固化在芯片里，烧录中途失败或断线都不会变砖，重来一次即可。
+**什么时候需要按键**：全新的空白板子（芯片里没有程序），或者烧进去的固件跑不起来（连不上串口）。这时按住 BOOT（SW3）插上 USB，等 2 秒松开（或者按住 BOOT、按一下 RESET 再松开 BOOT），板子就停在 ROM Bootloader 里，再点网页上的烧录按钮。Bootloader 固化在芯片里，烧录中途失败或断线都不会变砖，重来一次即可。
+
+**烧录按钮是灰色的**：先看按钮下面的提示。提示“页面脚本还没有加载”，说明浏览器还拿着旧版网页的缓存，按 Cmd+Shift+R（Windows：Ctrl+F5）强制刷新一次。发布时 CI 会给脚本地址加上提交号，以后的更新不会再出现这种情况。
 
 ## 编译
 
@@ -19,17 +21,17 @@
 
 ```sh
 pio run                      # 编译
-pio run -t upload            # 用 ST-Link 烧录（背面测试点 SWDIO / SWCLK / GND / 3V3）
-pio run -e dfu -t upload     # 不用调试器，走 USB 烧录（见下）
+pio run -t upload            # 用 USB 线烧录（默认环境 dfu，不用按键，见下）
+pio run -e stlink -t upload  # 用 ST-Link 烧录（背面测试点 SWDIO / SWCLK / GND / 3V3）
 pio device monitor           # 打开控制台（USB 虚拟串口）
 pio test -e native           # 在电脑上跑无线控制规则的单元测试
 ```
 
-**命令行 USB（DFU）烧录**：在控制台输入 `dfu`，或者按住 BOOT 插 USB，板子进入 ROM Bootloader，然后执行 `pio run -e dfu -t upload`。
+**USB 烧录不用按键**：默认环境是 `dfu`。上传前 `upload_dfu.py` 会在板子的 USB 串口上发 `dfu`，板子自己重启进 ROM Bootloader，然后 dfu-util 写入，写完自动重启。前提是这个串口没有被别的程序占着：**网页测试台连着板子时，先在网页上点“断开”**（或关掉页面），串口监视器也要先关。串口被占用时上传会说明是哪个程序占着，并等 20 秒，这期间也可以手动进 Bootloader（按住 BOOT、按一下 RESET 再松开 BOOT）。空白板子或固件跑不起来时只能这样手动进。
 
 固件的 `git` 短哈希由 `build_info.py` 在编译时写入（有未提交的改动时带 `+`），开机横幅和 `info` 里都能看到。
 
-在 VS Code 里用 PlatformIO 扩展打开本目录，也可以直接点 Build / Upload / Monitor，环境选 `stlink` 或 `dfu`。
+在 VS Code 里用 PlatformIO 扩展打开本目录，直接点 Build / Upload / Monitor 即可（默认走 USB；有 ST-Link 时环境选 `stlink`）。
 
 macOS 上烧录和串口都不需要装驱动，串口设备名形如 `/dev/cu.usbmodemXXXX`。Apple Silicon 机器上如果提示需要 Rosetta，执行 `softwareupdate --install-rosetta`。Windows 上用 DFU 烧录时，如果 dfu-util 找不到设备，需要用 Zadig 给 “STM32 BOOTLOADER” 装 WinUSB 驱动。
 
@@ -244,5 +246,6 @@ tools/export_web_firmware.py   把编译好的固件和清单放到网页旁边�
 platformio.ini           工程配置
 link_flags.py            把硬件浮点选项传给链接器（PlatformIO 的限制）
 build_info.py            把 git 短哈希编进固件
+upload_dfu.py            USB 烧录前让板子自己进 Bootloader（发 dfu 命令）
 STM32F446RE.ld           链接脚本（ST 原版，加了 .noinit 段）
 ```
