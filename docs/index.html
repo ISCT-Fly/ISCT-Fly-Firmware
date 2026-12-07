@@ -43,6 +43,27 @@
 
 <div class="grid">
 
+  <section class="card span-3" id="card-fw">
+    <header><h2>固件更新</h2><span class="badge" id="fw-badge" data-s="unknown">–</span></header>
+    <div class="fw">
+      <dl class="kv fw-kv">
+        <dt>板子上的固件</dt><dd id="fw-board">未连接</dd>
+        <dt>最新发布</dt><dd id="fw-latest">读取中…</dd>
+      </dl>
+      <div class="fw-actions">
+        <div class="row-ctl">
+          <button class="btn primary" id="btn-flash" disabled>烧录最新固件</button>
+          <button class="btn" id="btn-flash-file" disabled>烧录本地 .bin 文件…</button>
+          <button class="btn" id="btn-flash-cancel" hidden>取消</button>
+          <input type="file" id="fw-file" accept=".bin,application/octet-stream" hidden>
+        </div>
+        <div class="meter fw-progress" id="fw-progress" hidden><span></span></div>
+        <p class="fw-status" id="fw-status" aria-live="polite"></p>
+      </div>
+    </div>
+    <p class="hint">板子已连接时一键完成：网页让板子进入 Bootloader，擦除、写入、读回校验，板子重启后自动重新连接，大约 15 秒。第一次烧录时浏览器会弹窗，选择 “STM32 BOOTLOADER” 即可，以后不再询问。全新的空白板子，或固件跑不起来时：按住 BOOT 插上 USB，再点按钮。烧录中途断开也不会变砖，按住 BOOT 重新插 USB 再烧一次就好。</p>
+  </section>
+
   <section class="card span-2" id="card-att">
     <header><h2>IMU 姿态</h2><span class="badge" id="imu-badge" data-s="unknown">无数据</span></header>
     <div class="att">
@@ -129,6 +150,7 @@
     <div class="act">
       <div class="motor">
         <h3>电机</h3>
+        <p class="notice rf-lock" id="rf-lock" hidden>地面站正在通过无线控制电机和舵机，这里的控制已锁定。关掉地面站（或断开 UNO）1 秒后恢复。</p>
         <p class="hint">电机直接接在电池上。解锁后拖动滑块即转；网页停止发送指令 0.6 秒后固件会自动停机并上锁（把本页切到后台也会触发）。按 Esc 可立即停止。</p>
         <div class="row-ctl">
           <button class="btn" id="btn-arm" disabled>解锁电机</button>

@@ -6,3 +6,6 @@
 .DS_Store
 Thumbs.db
 *.swp
+
+# Local copy of the "latest firmware" for the web page (CI publishes the real one)
+docs/firmware/

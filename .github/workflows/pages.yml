@@ -1,0 +1,77 @@
+# Every push to master: run the unit tests, build the firmware, and publish it together with
+# the web test bench (docs/) on GitHub Pages.  The page's "烧录最新固件" button flashes exactly
+# this build (firmware/firmware.bin + firmware/manifest.json).
+#
+# One-time setup: repository Settings -> Pages -> Source: "GitHub Actions".
+name: Firmware + web bench
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.platformio/.cache
+            ~/.platformio/packages
+            ~/.platformio/platforms
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install "platformio==6.2.0"
+
+      - name: Unit tests (radio control rules)
+        run: pio test -e native
+
+      - name: Build firmware
+        run: pio run -e stlink
+
+      - name: Assemble the site
+        run: |
+          mkdir -p _site
+          cp -r docs/. _site/
+          python tools/export_web_firmware.py .pio/build/stlink/firmware.bin _site/firmware
+
+      - name: Keep the binary with the run
+        uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ github.sha }}
+          path: _site/firmware/
+
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

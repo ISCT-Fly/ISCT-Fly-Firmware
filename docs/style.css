@@ -185,6 +185,19 @@ footer { padding: 0.5rem 1.25rem 1.5rem; max-width: 1500px; margin: 0 auto; colo
 .kv dt { color: var(--ink-2); }
 .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
+/* ---------- firmware update ---------- */
+.fw { display: grid; grid-template-columns: minmax(16rem, 1fr) 2fr; gap: 0.5rem 2rem; align-items: start; }
+.fw-kv { margin: 0; }
+.fw-actions .row-ctl { margin: 0; }
+.fw-progress { margin-top: 0.6rem; }
+.fw-status { margin-top: 0.45rem; font-size: 0.93rem; min-height: 1.4em; }
+.fw-status[data-s="good"] { color: var(--good-text); }
+.fw-status[data-s="warning"] { color: var(--ink); }
+.fw-status[data-s="warning"]::before { content: "! "; color: var(--warning); font-weight: 700; }
+.fw-status[data-s="critical"] { color: var(--critical); }
+.notice.rf-lock { margin: 0.35rem 0 0.5rem; }
+@media (max-width: 760px) { .fw { grid-template-columns: 1fr; } }
+
 .meter { height: 8px; border-radius: 4px; background: var(--series-1-track); margin-top: 0.45rem; overflow: hidden; }
 .meter > span { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--series-1); transition: width 0.2s; }
 .meter[data-level="warning"] { background: var(--warning-track); }

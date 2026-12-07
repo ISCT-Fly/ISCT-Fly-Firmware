@@ -1,82 +1,8 @@
 /* nRF24L01+ test on SPI1: register access, a real transmission (CE, IRQ, 16 MHz crystal, PLL)
  * and a receive-power scan of the 2.4 GHz band (antenna path). */
 #include "app.h"
+#include "rf_drv.h"
 #include <string.h>
-
-#define NRF_CONFIG     0x00
-#define NRF_EN_AA      0x01
-#define NRF_EN_RXADDR  0x02
-#define NRF_SETUP_AW   0x03
-#define NRF_SETUP_RETR 0x04
-#define NRF_RF_CH      0x05
-#define NRF_RF_SETUP   0x06
-#define NRF_STATUS     0x07
-#define NRF_RPD        0x09
-#define NRF_RX_ADDR_P0 0x0A
-#define NRF_TX_ADDR    0x10
-
-#define NRF_W_REGISTER 0x20
-#define NRF_W_TX_PLD   0xA0
-#define NRF_FLUSH_TX   0xE1
-#define NRF_FLUSH_RX   0xE2
-#define NRF_NOP        0xFF
-
-#define ST_TX_DS  0x20
-#define ST_MAX_RT 0x10
-
-static uint8_t rf_xfer(const uint8_t *tx, uint8_t *rx, uint16_t n)
-{
-    HAL_GPIO_WritePin(RF_CSN_PORT, RF_CSN_PIN, GPIO_PIN_RESET);
-    HAL_SPI_TransmitReceive(&hspi_rf, (uint8_t *)tx, rx, n, 20);
-    HAL_GPIO_WritePin(RF_CSN_PORT, RF_CSN_PIN, GPIO_PIN_SET);
-    delay_us(2);
-    return rx[0]; /* STATUS is clocked out with the command byte */
-}
-
-static uint8_t rf_cmd(uint8_t cmd)
-{
-    uint8_t rx;
-    return rf_xfer(&cmd, &rx, 1);
-}
-
-static uint8_t rf_rreg(uint8_t reg)
-{
-    uint8_t tx[2] = {reg, NRF_NOP}, rx[2];
-    rf_xfer(tx, rx, 2);
-    return rx[1];
-}
-
-static void rf_wreg(uint8_t reg, uint8_t v)
-{
-    uint8_t tx[2] = {(uint8_t)(NRF_W_REGISTER | reg), v}, rx[2];
-    rf_xfer(tx, rx, 2);
-}
-
-static void rf_wbuf(uint8_t cmd, const uint8_t *d, uint8_t n)
-{
-    uint8_t tx[8] = {cmd}, rx[8];
-    memcpy(tx + 1, d, n);
-    rf_xfer(tx, rx, (uint16_t)(n + 1));
-}
-
-static void rf_rbuf(uint8_t reg, uint8_t *d, uint8_t n)
-{
-    uint8_t tx[8], rx[8];
-    memset(tx, NRF_NOP, sizeof(tx));
-    tx[0] = reg;
-    rf_xfer(tx, rx, (uint16_t)(n + 1));
-    memcpy(d, rx + 1, n);
-}
-
-static void rf_ce(bool on)
-{
-    HAL_GPIO_WritePin(RF_CE_PORT, RF_CE_PIN, on ? GPIO_PIN_SET : GPIO_PIN_RESET);
-}
-
-static bool rf_irq_low(void)
-{
-    return HAL_GPIO_ReadPin(RF_IRQ_PORT, RF_IRQ_PIN) == GPIO_PIN_RESET;
-}
 
 /* Count how often each channel shows a carrier above -64 dBm (RPD bit). */
 void rf_scan(int reps, bool print)

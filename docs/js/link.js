@@ -11,10 +11,11 @@
 export const serialSupported = 'serial' in navigator;
 
 export class SerialLink {
-  constructor() {
+  // port: an already-allowed SerialPort (e.g. the board coming back after flashing); null = ask
+  constructor(port = null) {
     this.onLine = () => {};
     this.onClose = () => {};
-    this.port = null;
+    this.port = port;
     this.reader = null;
     this.writer = null;
     this.closing = false;
@@ -22,7 +23,7 @@ export class SerialLink {
 
   async open() {
     // ST's USB vendor ID; the firmware enumerates as 0483:5740
-    this.port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x0483 }] });
+    if (!this.port) this.port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x0483 }] });
     await this.port.open({ baudRate: 115200 });
     try {
       await this.port.setSignals({ dataTerminalReady: true, requestToSend: true });

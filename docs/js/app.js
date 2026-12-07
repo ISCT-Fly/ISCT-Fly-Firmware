@@ -6,6 +6,7 @@ import { SerialLink, DemoLink, serialSupported } from './link.js';
 import { Ahrs } from './ahrs.js';
 import { drawBoard } from './board3d.js';
 import { StripChart, ChannelBars } from './charts.js';
+import { initFlasher } from './flasher.js';
 
 const $ = (id) => document.getElementById(id);
 const MOTOR_RESEND_MS = 150;   // the firmware stops the motor after 600 ms without a set-point
@@ -31,7 +32,7 @@ const IRQS = [
   { i: 2, name: '陀螺仪 INT3', pin: 'PB7', range: [700, 1300], expect: '约 1000 Hz' },
   { i: 4, name: '气压计 INT', pin: 'PC15', range: [35, 65], expect: '约 50 Hz' },
   { i: 0, name: 'ToF GPIO1', pin: 'PB0', range: null, expect: '0（未启用测距）' },
-  { i: 1, name: '无线 IRQ', pin: 'PC4', range: null, expect: '0（只在收发时有脉冲）' },
+  { i: 1, name: '无线 IRQ', pin: 'PC4', range: null, expect: '地面站在发时约 100 Hz，否则 0' },
 ];
 
 const SERVO_PINS = ['PA0', 'PA1', 'PA2'];
@@ -69,6 +70,7 @@ const ahrs = new Ahrs();
 
 let armed = false;
 let armedAt = 0;
+let rfLocked = false;         // the ground station controls the actuators over the radio
 let motorTimer = null;
 const servoOn = [false, false, false];
 const servoDue = [0, 0, 0];
@@ -228,7 +230,8 @@ function handleLine(line) {
     let msg;
     try { msg = JSON.parse(line); } catch (e) { log(line); return; }
     if (msg.k === 'hello') {
-      setText('fw-info', `${msg.board} · 固件 v${msg.fw} · ${msg.mcu}`);
+      setText('fw-info', `${msg.board} · 固件 v${msg.fw}${msg.git ? ` (${msg.git})` : ''} · ${msg.mcu}`);
+      flasher.setBoard(msg);
     } else if (msg.k === 'rfscan') {
       rfBars.set(msg.hits, msg.reps);
       setText('rf-title', `各信道检测到信号的次数（每个信道扫描 ${msg.reps} 次）`);
@@ -290,6 +293,22 @@ function onFrame(m) {
   // The firmware disarmed by itself (timeout, another command).  Frames that were already on
   // their way when "arm" was sent still say 0, so give it a moment before believing them.
   if (armed && !m.ar && performance.now() - armedAt > 600) setArmed(false);
+  setRfLock(!!m.ro);
+}
+
+// While radio frames arrive the firmware refuses USB M / S / arm: lock the controls to match.
+function setRfLock(on) {
+  if (on === rfLocked) return;
+  rfLocked = on;
+  $('rf-lock').hidden = !on;
+  if (on && armed) setArmed(false);
+  setActuatorsEnabled(mode !== 'off');
+}
+
+function setActuatorsEnabled(on) {
+  const ok = on && !rfLocked;
+  for (const el of document.querySelectorAll('#btn-arm, #btn-servo-center, #btn-servo-off')) el.disabled = !ok;
+  for (let k = 0; k < 3; k++) { $(`servo-${k}`).disabled = !ok; $(`servo-on-${k}`).disabled = !ok; }
 }
 
 function rateOf(pick) {
@@ -410,6 +429,7 @@ function renderNumbers() {
   setText('motor-actual', m ? `${(m.m / 10).toFixed(1)}%` : '–');
   for (let k = 0; k < 3; k++) setText(`servo-act-${k}`, m ? (m.s[k] ? `${m.s[k]} µs` : '无脉冲') : '–');
   if (!m) setBadge('arm-badge', 'unknown', '未连接');
+  else if (m.ro) setBadge('arm-badge', 'warning', m.rk ? '无线遥控中 · KILL' : `无线遥控中 · ${m.rr} 帧/秒${m.ar ? ' · 已解锁' : ''}`);
   else if (m.ar) setBadge('arm-badge', 'warning', '电机已解锁');
   else setBadge('arm-badge', 'good', '电机已上锁');
 
@@ -572,7 +592,7 @@ $('cmd-form').addEventListener('submit', (ev) => {
   const text = $('cmd').value.trim();
   if (!text) return;
   $('cmd').value = '';
-  if (/^(M|S|arm|disarm|stream|echo|info)\b/.test(text)) send(text);
+  if (/^(M|S|arm|disarm|stream|echo|info|rf)\b/.test(text)) send(text);
   else runBlocking(text);
 });
 $('btn-yaw0').addEventListener('click', () => ahrs.zeroYaw());
@@ -581,10 +601,11 @@ $('rate').addEventListener('change', () => send(`stream ${$('rate').value}`, fal
 // ---------------------------------------------------------------- connect / disconnect
 
 function setControls(on) {
-  for (const el of document.querySelectorAll('#test-buttons button, #btn-rfscan, #cmd, #btn-send, #btn-arm, #btn-servo-center, #btn-servo-off')) {
+  for (const el of document.querySelectorAll('#test-buttons button, #btn-rfscan, #cmd, #btn-send')) {
     el.disabled = !on;
   }
-  for (let k = 0; k < 3; k++) { $(`servo-${k}`).disabled = !on; $(`servo-on-${k}`).disabled = !on; }
+  if (!on) { rfLocked = false; $('rf-lock').hidden = true; }
+  setActuatorsEnabled(on);
   $('btn-connect').textContent = mode === 'serial' ? '断开' : '连接板子';
   $('btn-demo').textContent = mode === 'demo' ? '停止演示' : '演示数据';
   $('btn-demo').classList.toggle('active', mode === 'demo');
@@ -602,6 +623,7 @@ async function start(newLink, newMode) {
     for (let k = 0; k < 3; k++) { servoOn[k] = false; $(`servo-on-${k}`).textContent = '输出：关'; $(`servo-on-${k}`).classList.remove('active'); }
     setControls(false);
     setText('fw-info', '未连接');
+    flasher.setConnected(false);
     log(`— ${reason} —`, 'tx');
   };
   try {
@@ -619,6 +641,7 @@ async function start(newLink, newMode) {
   testing = false;
   lastFrameAt = performance.now();
   setControls(true);
+  flasher.setConnected(newMode === 'serial');
   log(newMode === 'demo' ? '— 演示数据 —' : '— 已连接 —', 'tx');
 
   // The firmware prints its banner and last report when the port opens; then switch it to
@@ -644,6 +667,12 @@ async function stop() {
 }
 
 $('btn-connect').addEventListener('click', () => (mode === 'serial' ? stop() : start(new SerialLink(), 'serial')));
+
+const flasher = initFlasher({
+  serialLink: () => (mode === 'serial' ? link : null),
+  reconnect: (port) => start(new SerialLink(port), 'serial'),
+  log: (text) => log(text, 'tx'),
+});
 $('btn-demo').addEventListener('click', () => (mode === 'demo' ? stop() : start(new DemoLink(), 'demo')));
 window.addEventListener('pagehide', () => { if (link) { link.send('disarm'); link.send('stream 0'); link.send('echo on'); } });
 if (serialSupported) {

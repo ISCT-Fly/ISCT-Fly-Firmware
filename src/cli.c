@@ -1,5 +1,6 @@
 /* Interactive commands for the parts that need a human: actuators, live sensor readings. */
 #include "app.h"
+#include "rf_proto.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,6 +14,10 @@ static void cmd_help(void)
     P("  last              print the last full report again\n");
     P("Live readings (any key stops)\n");
     P("  imu | baro | bat | enc | irq\n");
+    P("Radio link (ISCT-Fly-Remote ground station)\n");
+    P("  rf                link state: who has control, frames per second, lost frames\n");
+    P("  rf ch <0..83> | rf rate <250|1000> | rf pa <0..3>   must match the bridge (until reboot)\n");
+    P("  While radio frames arrive, USB M / S / arm are refused (disarm always works).\n");
     P("Radio / SD\n");
     P("  rfscan            2.4 GHz activity per channel (antenna check)\n");
     P("  sdw               SD write check: block 1 rewritten with its own data\n");
@@ -38,7 +43,17 @@ static bool cmd_machine(int argc, char **argv)
 {
     const char *c = argv[0];
 
-    if (!strcmp(c, "M")) {
+    if ((!strcmp(c, "M") || !strcmp(c, "S") || !strcmp(c, "arm")) && rf_link_owner()) {
+        P("%s ignored: the radio link has control (turn the ground station off, or wait 1 s after it stops)\n", c);
+    } else if (!strcmp(c, "rf")) {
+        if (argc >= 3) {
+            if (!rf_link_set(argv[1], atoi(argv[2]))) {
+                P("usage: rf ch <0..83> | rf rate <250|1000> | rf pa <0..3>\n");
+                return true;
+            }
+        }
+        rf_link_print();
+    } else if (!strcmp(c, "M")) {
         if (argc < 2 || !act_motor_live(atoi(argv[1]))) {
             P("M ignored: %s\n", argc < 2 ? "missing value" : "not armed");
         }
@@ -65,10 +80,10 @@ static bool cmd_machine(int argc, char **argv)
         con_set_echo(!(argc >= 2 && !strcmp(argv[1], "off")));
     } else if (!strcmp(c, "info")) {
         const uint32_t *uid = (const uint32_t *)UID_BASE;
-        P("{\"k\":\"hello\",\"fw\":\"%s\",\"name\":\"%s\",\"board\":\"FlapFC 30x30\",\"mcu\":\"STM32F446RET6\","
-          "\"uid\":\"%08lX%08lX%08lX\",\"hse\":%d,\"servos\":%d}\n",
-          FW_VERSION, FW_NAME, (unsigned long)uid[0], (unsigned long)uid[1], (unsigned long)uid[2], g_hse_ok,
-          SERVO_COUNT);
+        P("{\"k\":\"hello\",\"fw\":\"%s\",\"git\":\"%s\",\"name\":\"%s\",\"board\":\"FlapFC 30x30\","
+          "\"mcu\":\"STM32F446RET6\",\"uid\":\"%08lX%08lX%08lX\",\"hse\":%d,\"servos\":%d,\"rfproto\":%d}\n",
+          FW_VERSION, FW_GIT, FW_NAME, (unsigned long)uid[0], (unsigned long)uid[1], (unsigned long)uid[2], g_hse_ok,
+          SERVO_COUNT, RFP_VERSION);
     } else {
         return false;
     }
@@ -258,6 +273,7 @@ void cli_execute(const char *line)
         cmd_help();
     } else if (!strcmp(c, "t") || !strcmp(c, "test")) {
         cmd_test(argv[1]);
+        rf_link_init(); /* the radio test leaves the chip powered down on its own settings */
     } else if (!strcmp(c, "last")) {
         con_replay();
     } else if (!strcmp(c, "imu") || !strcmp(c, "baro") || !strcmp(c, "bat") || !strcmp(c, "enc") ||
@@ -265,6 +281,7 @@ void cli_execute(const char *line)
         live(c);
     } else if (!strcmp(c, "rfscan")) {
         rf_scan(40, true);
+        rf_link_init();
     } else if (!strcmp(c, "sdw")) {
         sd_writeback_test();
     } else if (!strcmp(c, "servo")) {

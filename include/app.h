@@ -6,7 +6,10 @@
 #include <stddef.h>
 
 #define FW_NAME    "FlapFC board test"
-#define FW_VERSION "1.1"
+#define FW_VERSION "1.2"
+#ifndef FW_GIT
+#define FW_GIT "unknown" /* set by build_info.py: short commit hash, "+" = uncommitted changes */
+#endif
 
 /* ---- console: USB CDC + USART3, same text on both ---- */
 void con_init(void);
@@ -66,6 +69,15 @@ void act_poll(void);                /* stops the motor when the set-points stop 
 void act_safe_stop(void);           /* motor off + disarm */
 bool tof_online(void);
 #define ACT_TIMEOUT_MS 600u
+
+/* ---- radio link to the ground station (ISCT-Fly-Remote), see rf_link.c ---- */
+void rf_link_init(void);            /* (re)configure the nRF24 as receiver; after anything that used the radio */
+void rf_link_poll(void);            /* call from the main loop */
+bool rf_link_owner(void);           /* true: radio frames control the actuators, USB set-points are refused */
+bool rf_link_killed(void);
+int  rf_link_rx_rate(void);         /* valid frames in the last second */
+void rf_link_print(void);
+bool rf_link_set(const char *what, int value); /* "ch" 0..83, "rate" 250|1000, "pa" 0..3 */
 
 /* ---- command line ---- */
 void cli_execute(const char *line);

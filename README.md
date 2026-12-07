@@ -1,13 +1,19 @@
-# FlapFC 飞控板测试固件 + 网页测试台
+# FlapFC 飞控板固件 + 网页测试台
 
-扑翼飞控板（**30 × 30 mm、4 层、STM32F446RET6** 版）回板后的硬件测试工具，分两部分：
+扑翼飞控板（**30 × 30 mm、4 层、STM32F446RET6** 版）的固件和配套网页，分两部分：
 
-- **固件**（`src/`、`include/`）：上电自动跑一遍自检，结果从 USB 虚拟串口和调试串口同时输出，之后进入命令行。
-- **网页测试台**（`docs/`）：用浏览器通过 USB 直接连板子，实时显示每个传感器的数据和 IMU 姿态，控制电机和舵机，一键运行自检。可以挂在 GitHub Pages 上，打开网址就能用。
+- **固件**（`src/`、`include/`）：上电自动跑一遍自检，结果从 USB 虚拟串口和调试串口同时输出，之后进入命令行；同时接收 [ISCT-Fly-Remote](https://github.com/ISCT-Fly/ISCT-Fly-Remote) 地面站的无线遥控（nRF24L01+）。
+- **网页测试台**（`docs/`）：用浏览器通过 USB 直接连板子，实时显示每个传感器的数据和 IMU 姿态，控制电机和舵机，一键运行自检，**一键烧录最新固件**。挂在 GitHub Pages 上，打开网址就能用：<https://isct-fly.github.io/ISCT-Fly-Firmware/>
 
-> 状态：固件已编译通过，网页已用内置的演示数据检查过；**两者都尚未在实物上运行过**。第一次上板请按“第一次上电”的顺序来。
+## 烧录固件
 
-## 编译和烧录
+**最简单：在网页上烧录。** 用电脑版 Chrome / Edge 打开测试台，连上板子，点“固件更新”里的“烧录最新固件”。网页会让板子进入 Bootloader，擦除、写入、读回校验，板子重启后自动重新连接，大约 15 秒，不需要 VS Code、PlatformIO 或任何驱动。第一次烧录时浏览器会弹窗让你选择 “STM32 BOOTLOADER”，以后不再询问。也可以选本地的 `.bin` 文件烧录（`.pio/build/*/firmware.bin`，带不带 DFU 后缀都行）。
+
+“最新固件”就是 `master` 分支最新一次提交编译出来的：每次推送到 `master`，GitHub Actions（`.github/workflows/pages.yml`）会跑单元测试、编译固件，把 `firmware.bin` 和网页一起发布到 GitHub Pages。所以改完代码 `git push`，一两分钟后网页上就能烧到新版本。网页会显示板子上的固件和最新发布各是哪个提交（`git` 短哈希），不一致时提示“有新版本”。
+
+**什么时候需要按键**：全新的空白板子（芯片里没有程序），或者烧进去的固件跑不起来（连不上串口）。这时按住 BOOT（SW3）插上 USB，等 2 秒松开，板子就停在 ROM Bootloader 里，再点网页上的烧录按钮。Bootloader 固化在芯片里，烧录中途失败或断线都不会变砖，重来一次即可。
+
+## 编译
 
 这是一个标准的 [PlatformIO](https://platformio.org/install) 工程，macOS / Linux / Windows 用法相同。仓库里只有应用代码，ST 的 HAL 库和编译器由 PlatformIO 在第一次编译时自动下载。
 
@@ -16,9 +22,12 @@ pio run                      # 编译
 pio run -t upload            # 用 ST-Link 烧录（背面测试点 SWDIO / SWCLK / GND / 3V3）
 pio run -e dfu -t upload     # 不用调试器，走 USB 烧录（见下）
 pio device monitor           # 打开控制台（USB 虚拟串口）
+pio test -e native           # 在电脑上跑无线控制规则的单元测试
 ```
 
-**USB（DFU）烧录**：按住 BOOT（SW3），点一下 RESET（SW2），松开 BOOT，板子进入 ROM Bootloader，然后执行 `pio run -e dfu -t upload`。固件跑起来以后，在控制台输入 `dfu` 也能进入 Bootloader，不用再按键。
+**命令行 USB（DFU）烧录**：在控制台输入 `dfu`，或者按住 BOOT 插 USB，板子进入 ROM Bootloader，然后执行 `pio run -e dfu -t upload`。
+
+固件的 `git` 短哈希由 `build_info.py` 在编译时写入（有未提交的改动时带 `+`），开机横幅和 `info` 里都能看到。
 
 在 VS Code 里用 PlatformIO 扩展打开本目录，也可以直接点 Build / Upload / Monitor，环境选 `stlink` 或 `dfu`。
 
@@ -45,25 +54,48 @@ macOS 上烧录和串口都不需要装驱动，串口设备名形如 `/dev/cu.u
 
 **电机安全**：电机只有在点了“解锁电机”之后才响应滑块；网页每 0.15 秒重发一次设定值，固件 0.6 秒收不到就自动停机并上锁，所以关掉页面、拔线、把页面切到后台都会让电机停下。运行任何自检也会先停电机。
 
+**无线遥控时**：地面站的无线帧在控制执行器时（见“无线遥控”），网页的电机和舵机控制会锁定并提示，固件也会拒绝 USB 的 `M` / `S` / `arm`。
+
 **尚未实现**：ToF 测距。固件目前只检查 VL53L1X 是否在线，网页上没有距离读数。
 
-### 挂到 GitHub Pages
+### 发布到 GitHub Pages
 
-网页是纯静态文件，没有构建步骤。仓库推到 GitHub 后：
+由 GitHub Actions 发布（`.github/workflows/pages.yml`），网页和编译好的固件一起上线。一次性设置：仓库 Settings → Pages → Source 选 **GitHub Actions**。之后每次推送到 `master` 自动发布，进度在仓库的 Actions 页里看。
 
-1. 仓库页面 → Settings → Pages。
-2. Source 选 “Deploy from a branch”，Branch 选 `master`，文件夹选 `/docs`，保存。
-3. 一两分钟后页面出现在 `https://<用户名>.github.io/<仓库名>/`。
+免费账号只能给公开仓库开 Pages。Web Serial 和 WebUSB 都要求 HTTPS，GitHub Pages 自带。
 
-免费账号只能给公开仓库开 Pages。Web Serial 要求 HTTPS，GitHub Pages 自带。
-
-本地预览：
+本地预览（localhost 也允许 Web Serial / WebUSB）：
 
 ```sh
+pio run && python tools/export_web_firmware.py   # 可选：让“烧录最新固件”用本地编译的版本
 python -m http.server 8000 --directory docs
 ```
 
-然后打开 `http://localhost:8000`（localhost 也允许使用 Web Serial）。
+然后打开 `http://localhost:8000`。`docs/firmware/` 是本地生成的，不提交。
+
+## 无线遥控（ISCT-Fly-Remote）
+
+飞控上电自检后，nRF24L01+ 一直处于接收状态，接收 [ISCT-Fly-Remote](https://github.com/ISCT-Fly/ISCT-Fly-Remote) 地面站（UNO R4 Minima + nRF24）以 50 Hz 发来的控制帧，并在自动应答（ACK payload）里回传状态：解锁 / 掌控 / KILL 标志、每秒收到的帧数、电池电压、电机实际输出、编码器计数。帧格式见 `include/rf_proto.h`，从 Remote 仓库原样拷贝，两边必须一致。
+
+| 参数 | 取值 |
+|---|---|
+| 频道 / 速率 | 76（2476 MHz）/ 250 kbps，可用 `rf ch`、`rf rate` 临时修改（重启恢复），必须和桥接端一致 |
+| 地址 / 校验 | `FLY01`，5 字节 / 16 位 CRC，自动应答 + 动态长度 + ACK payload |
+| 发射功率（应答） | `rf pa 1` = −12 dBm（默认，和桥接端的 LOW 一样），0–3 可调 |
+
+控制规则（`src/rf_ctl.c`，有单元测试）：
+
+| 情况 | 飞控的动作 |
+|---|---|
+| 收到有效帧 | 由无线掌控执行器，三路舵机跟随帧里的脉宽；USB 的 `M` / `S` / `arm` 被拒绝（`disarm` 始终有效） |
+| 从 USB 掌控切换到无线 | 先停机上锁，等无线自己解锁 |
+| ARM 0→1 且油门为 0 | 解锁；油门不为 0 时拒绝。ARM 一直为 1（例如失联恢复、飞控重启后）不会自动解锁 |
+| 已解锁 | 油门交给 `act_motor_live()`，原有的 0.6 秒看门狗同样有效 |
+| KILL | 立即停机上锁并锁存，直到收到一帧 flags = 0 |
+| 无线掌控中 1 秒没有有效帧 | 停机、上锁、舵机回中（1500 µs），控制权交回 USB |
+| 主机关闭 USB 串口 | 无线掌控时不停机（无线有自己的失联保护） |
+
+`rf` 命令查看链路状态：谁在掌控、每秒帧数、丢帧、被拒绝的帧、芯片重新初始化次数。自检、`t`、`rfscan` 会占用射频芯片，结束后固件自动重新进入接收；运行它们时电机会先停。
 
 ## 适用硬件
 
@@ -120,6 +152,7 @@ python -m http.server 8000 --directory docs
 | `sweep` | 三路舵机 1500→1000→2000→1500 后关闭 |
 | `motor <1..100> [ms]` | 电机占空比（%），默认 1 秒，最长 10 秒，按任意键立即停 |
 | `led` | 依次点亮三颗 LED |
+| `rf` | 无线链路状态；`rf ch <0..83>`、`rf rate <250\|1000>`、`rf pa <0..3>` 临时修改参数 |
 | `dfu` / `reboot` | 进入 USB Bootloader / 重启 |
 
 供网页或脚本使用的命令（见下节）：`stream`、`echo`、`info`、`arm`、`disarm`、`M`、`S`。
@@ -131,20 +164,21 @@ python -m http.server 8000 --directory docs
 | 命令 | 作用 |
 |---|---|
 | `echo off` / `echo on` | 关闭 / 打开字符回显和提示符 |
-| `info` | 返回一行 JSON：固件版本、板名、芯片 ID |
+| `info` | 返回一行 JSON：固件版本、`git` 短哈希、板名、芯片 ID、无线协议版本 |
 | `stream <hz>` | 开始按 1–100 Hz 发送遥测，`stream 0` 停止。只走 USB，不走调试串口 |
 | `arm` / `disarm` | 允许 / 禁止实时电机设定；`disarm` 同时停机 |
 | `M <0..1000>` | 电机占空比（千分比），仅在解锁后有效；**0.6 秒内不重发就自动停机并上锁** |
 | `S <1..3> <us>` | 舵机脉宽 500–2500 µs，`0` 为停止输出 |
 
-除了上表这几条，其它任何命令都会先让电机停机并上锁。主机关闭串口或拔线时，固件自动停止遥测、恢复回显并停机。
+除了上表这几条和 `rf`，其它任何命令都会先让电机停机并上锁。主机关闭串口或拔线时，固件自动停止遥测、恢复回显并停机（无线掌控时不停机）。
 
 遥测每行一个 JSON 对象：
 
 ```json
 {"t":12345,"a":[0.012,-0.003,1.001],"g":[0.12,-0.05,0.02],"it":27.1,
  "p":101325.0,"bt":26.80,"tof":1,"vs":3.980,"vd":3.301,"mt":31.2,"vb":1,"ch":0,
- "en":-12,"ea":1,"eb":0,"iq":[0,2,5012,502,251],"m":0,"s":[0,0,0],"ar":0}
+ "en":-12,"ea":1,"eb":0,"iq":[0,2,5012,502,251],"m":0,"s":[0,0,0],"ar":0,
+ "ro":0,"rr":0,"rk":0}
 ```
 
 | 字段 | 含义 |
@@ -158,6 +192,7 @@ python -m http.server 8000 --directory docs
 | `en` / `ea` / `eb` | 编码器计数（16 位有符号）、A/B 相电平 |
 | `iq` | 中断脉冲累计数，顺序为 ToF、无线、陀螺仪、加速度计、气压计 |
 | `m` / `s` / `ar` | 电机实际占空比（千分比）、三路舵机实际脉宽（µs，0 = 无脉冲）、是否已解锁 |
+| `ro` / `rr` / `rk` | 无线正在掌控执行器、最近 1 秒收到的无线帧数、KILL 已锁存 |
 
 没有应答的传感器对应字段为 `null`。IMU 每帧更新，ADC、气压计、ToF 在线状态每秒更新 10 次。其它以 `{"k":…}` 开头的行是事件（`hello`、`rfscan`），不以 `{` 开头的行是给人看的文本。
 
@@ -174,6 +209,8 @@ python -m http.server 8000 --directory docs
 include/
   board.h                引脚定义和板级接口
   app.h                  各模块之间的函数声明
+  rf_proto.h             无线帧格式（从 ISCT-Fly-Remote 原样拷贝）
+  rf_drv.h, rf_ctl.h     nRF24 寄存器访问、无线控制规则
   stm32f4xx_hal_conf.h   HAL 配置（8 MHz 晶振、启用的外设）
   usbd_conf.h, usbd_desc.h
 src/
@@ -181,7 +218,10 @@ src/
   board.c                时钟、GPIO、SPI / I2C / 定时器 / ADC 初始化
   selftest.c             自检流程和结果统计，时钟 / 电源 / USB / 编码器测试
   sensors.c              I2C 总线、BMP388、VL53L1X、BMI088
-  rf.c                   nRF24L01+
+  rf.c                   nRF24L01+ 自检和能量扫描
+  rf_drv.c               nRF24L01+ SPI 读写（自检和无线链路共用）
+  rf_link.c              无线链路：接收控制帧、ACK 回传状态、失联保护
+  rf_ctl.c               无线控制规则（不依赖 HAL，单元测试见 test/）
   sdtest.c               SD 卡
   cli.c                  命令行
   telemetry.c            遥测数据流、电机实时控制和超时保护
@@ -193,10 +233,16 @@ docs/                    网页测试台（GitHub Pages 从这个文件夹发布
   index.html, style.css
   js/app.js              页面逻辑：解析数据、更新界面、发送控制命令
   js/link.js             Web Serial 连接，以及不接板子时的演示数据
+  js/dfu.js              WebUSB DFU：擦除 / 写入 / 校验 STM32 ROM Bootloader
+  js/flasher.js          “固件更新”卡片：最新固件、本地文件、进入 Bootloader、重新连接
   js/ahrs.js             姿态解算（陀螺仪 + 加速度计互补滤波）
   js/board3d.js          三维姿态示意
   js/charts.js           曲线图和柱状图
+test/test_rf_ctl/        无线控制规则的单元测试（pio test -e native）
+tools/export_web_firmware.py   把编译好的固件和清单放到网页旁边（CI 和本地预览用）
+.github/workflows/pages.yml    推送到 master 时测试、编译、发布网页和固件
 platformio.ini           工程配置
 link_flags.py            把硬件浮点选项传给链接器（PlatformIO 的限制）
+build_info.py            把 git 短哈希编进固件
 STM32F446RE.ld           链接脚本（ST 原版，加了 .noinit 段）
 ```

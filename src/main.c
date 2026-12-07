@@ -41,7 +41,7 @@ void request_dfu(void)
 
 static void banner(void)
 {
-    P("\n%s v%s  (STM32F446RET6, built " __DATE__ " " __TIME__ ")\n", FW_NAME, FW_VERSION);
+    P("\n%s v%s  (STM32F446RET6, git %s, built " __DATE__ " " __TIME__ ")\n", FW_NAME, FW_VERSION, FW_GIT);
     P("Console: USB CDC + USART3 115200.  Type 'help' for commands.\n");
 }
 
@@ -70,6 +70,7 @@ int main(void)
     con_capture(true);
     selftest_run();
     con_capture(false);
+    rf_link_init(); /* the self-test left the radio powered down on another channel */
     con_prompt();
 
     uint32_t beat = HAL_GetTick();
@@ -77,6 +78,7 @@ int main(void)
         cdc_poll();
         telem_poll();
         act_poll();
+        rf_link_poll();
 
         /* A terminal opened the USB port after the test already ran: show it the report. */
         if (cdc_take_open_event()) {
@@ -87,11 +89,14 @@ int main(void)
         }
 
         /* The host went away (port closed, cable pulled): back to the plain interactive state
-         * and, above all, no motor left running on its last set-point. */
+         * and, above all, no motor left running on its last USB set-point.  A motor under radio
+         * control is left alone: the radio link has its own failsafe. */
         if (cdc_take_close_event() || (telem_rate() && !usb_configured())) {
             telem_set_rate(0);
             con_set_echo(true);
-            act_safe_stop();
+            if (!rf_link_owner()) {
+                act_safe_stop();
+            }
         }
 
         const char *line = con_readline();

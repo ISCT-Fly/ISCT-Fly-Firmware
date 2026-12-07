@@ -4,7 +4,7 @@
  *
  *   {"t":12345,"a":[ax,ay,az],"g":[gx,gy,gz],"it":27.1,"p":101325.0,"bt":26.80,"tof":1,
  *    "vs":3.980,"vd":3.301,"mt":31.2,"vb":1,"ch":0,"en":-12,"ea":1,"eb":0,
- *    "iq":[tof,rf,gyro,accel,baro],"m":0,"s":[0,0,0],"ar":0}
+ *    "iq":[tof,rf,gyro,accel,baro],"m":0,"s":[0,0,0],"ar":0,"ro":0,"rr":0,"rk":0}
  *
  *   t   ms since boot            a   accel [g]            g   gyro [deg/s]      it  IMU temp [C]
  *   p   pressure [Pa]            bt  baro temp [C]        tof 1 = VL53L1X answers with its ID
@@ -12,6 +12,8 @@
  *   vb  VBUS_DET pin             ch  CHG_DET pin          en  encoder count, ea/eb pin levels
  *   iq  interrupt edge counters  m   motor duty [permille]
  *   s   servo pulse widths [us], 0 = no pulses            ar  1 = motor armed
+ *   ro  1 = the radio link controls the actuators       rr  radio frames in the last second
+ *   rk  1 = KILL from the radio is latched
  *
  * A sensor that does not answer is reported as null.  IMU values are sent every frame; the
  * slower sources (ADC, barometer, ToF presence) are refreshed 10 times per second. */
@@ -140,8 +142,9 @@ void telem_poll(void)
     add(b, sizeof(b), &n, ",\"iq\":[%lu,%lu,%lu,%lu,%lu]", (unsigned long)g_irq_count[IRQ_TOF],
         (unsigned long)g_irq_count[IRQ_RF], (unsigned long)g_irq_count[IRQ_GYRO],
         (unsigned long)g_irq_count[IRQ_ACC], (unsigned long)g_irq_count[IRQ_BARO]);
-    add(b, sizeof(b), &n, ",\"m\":%u,\"s\":[%u,%u,%u],\"ar\":%d}\r\n", motor_get_permille(), servo_get_us(0),
+    add(b, sizeof(b), &n, ",\"m\":%u,\"s\":[%u,%u,%u],\"ar\":%d", motor_get_permille(), servo_get_us(0),
         servo_get_us(1), servo_get_us(2), armed);
+    add(b, sizeof(b), &n, ",\"ro\":%d,\"rr\":%d,\"rk\":%d}\r\n", rf_link_owner(), rf_link_rx_rate(), rf_link_killed());
     cdc_write((const uint8_t *)b, n);
 }
 
