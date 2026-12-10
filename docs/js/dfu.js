@@ -6,6 +6,8 @@
 // The ROM bootloader itself is never touched, so a failed or interrupted flash can always be
 // repeated: hold BOOT while plugging in USB and start again.
 
+import { L } from './i18n.js';
+
 export const usbSupported = 'usb' in navigator;
 export const DFU_FILTER = { vendorId: 0x0483, productId: 0xdf11 }; // "STM32 BOOTLOADER"
 export const isDfuDevice = (d) => d.vendorId === DFU_FILTER.vendorId && d.productId === DFU_FILTER.productId;
@@ -36,13 +38,14 @@ export function prepareImage(buf) {
   if (n > 16 && b[n - 8] === 0x55 && b[n - 7] === 0x46 && b[n - 6] === 0x44 && b[n - 5] === 16) {
     b = b.subarray(0, n - 16); // "UFD" signature, bLength 16
   }
-  if (b.length < 64) throw new Error('文件太小，不是固件');
-  if (b.length > FLASH_SIZE) throw new Error(`文件 ${b.length} 字节，超过 Flash 容量 512 KB`);
+  if (b.length < 64) throw new Error(L('文件太小，不是固件', 'The file is too small to be firmware'));
+  if (b.length > FLASH_SIZE) throw new Error(L(`文件 ${b.length} 字节，超过 Flash 容量 512 KB`, `The file is ${b.length} bytes, more than the 512 KB flash`));
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const sp = v.getUint32(0, true);
   const reset = v.getUint32(4, true);
   if (sp <= SRAM_BASE || sp > SRAM_END || (reset & 1) === 0 || reset < FLASH_BASE || reset >= FLASH_BASE + b.length) {
-    throw new Error('文件开头不是 STM32F446 的中断向量表（需要从 0x08000000 开始的 .bin 原始镜像）');
+    throw new Error(L('文件开头不是 STM32F446 的中断向量表（需要从 0x08000000 开始的 .bin 原始镜像）',
+      'The file does not start with an STM32F446 vector table (a raw .bin image for 0x08000000 is needed)'));
   }
   return b;
 }
@@ -89,7 +92,8 @@ export class DfuSeDevice {
       const layout = parseLayout(name);
       if (layout && layout.start === FLASH_BASE) { pick = { alt, layout }; break; }
     }
-    if (!pick) throw new Error('这个 DFU 设备没有 0x08000000 的 Internal Flash 分区，不是 STM32F4 的 ROM Bootloader');
+    if (!pick) throw new Error(L('这个 DFU 设备没有 0x08000000 的 Internal Flash 分区，不是 STM32F4 的 ROM Bootloader',
+      'This DFU device has no Internal Flash at 0x08000000, so it is not the STM32F4 ROM bootloader'));
     this.intf = pick.alt.interface;
     this.layout = pick.layout;
     if (desc.transferSize) this.xfer = desc.transferSize;
@@ -109,7 +113,7 @@ export class DfuSeDevice {
     const get = async (len) => {
       const r = await this.dev.controlTransferIn(
         { requestType: 'standard', recipient: 'device', request: 6, value: 0x0200, index: 0 }, len);
-      if (r.status !== 'ok') throw new Error('读取 USB 配置描述符失败');
+      if (r.status !== 'ok') throw new Error(L('读取 USB 配置描述符失败', 'Could not read the USB configuration descriptor'));
       return new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
     };
     const head = await get(9);
@@ -139,13 +143,13 @@ export class DfuSeDevice {
   async out(request, value, data) {
     const r = await this.dev.controlTransferOut(
       { requestType: 'class', recipient: 'interface', request, value, index: this.intf }, data);
-    if (r.status !== 'ok') throw new Error(`DFU 请求 ${request} 被拒绝（${r.status}）`);
+    if (r.status !== 'ok') throw new Error(L(`DFU 请求 ${request} 被拒绝（${r.status}）`, `DFU request ${request} was rejected (${r.status})`));
   }
 
   async in(request, value, length) {
     const r = await this.dev.controlTransferIn(
       { requestType: 'class', recipient: 'interface', request, value, index: this.intf }, length);
-    if (r.status !== 'ok') throw new Error(`DFU 请求 ${request} 被拒绝（${r.status}）`);
+    if (r.status !== 'ok') throw new Error(L(`DFU 请求 ${request} 被拒绝（${r.status}）`, `DFU request ${request} was rejected (${r.status})`));
     return r.data;
   }
 
@@ -165,7 +169,7 @@ export class DfuSeDevice {
       await this.out(ABORT, 0);
       st = await this.getStatus();
     }
-    if (st.state !== S.dfuIDLE) throw new Error(`Bootloader 状态异常：${STATE_NAME[st.state] || st.state}`);
+    if (st.state !== S.dfuIDLE) throw new Error(L(`Bootloader 状态异常：${STATE_NAME[st.state] || st.state}`, `Unexpected bootloader state: ${STATE_NAME[st.state] || st.state}`));
   }
 
   // After a DNLOAD: GETSTATUS starts the operation; wait out dfuDNBUSY until dfuDNLOAD-IDLE.
@@ -175,11 +179,11 @@ export class DfuSeDevice {
       const st = await this.getStatus();
       if (st.state === S.dfuERROR || st.status !== 0) {
         await this.out(CLRSTATUS, 0).catch(() => {});
-        throw new Error(`${what}失败（DFU status ${st.status}）`);
+        throw new Error(L(`${what}失败（DFU status ${st.status}）`, `${what.trim()} failed (DFU status ${st.status})`));
       }
       if (st.state === S.dfuDNLOAD_IDLE || st.state === S.dfuIDLE) return;
-      if (st.state !== S.dfuDNBUSY) throw new Error(`${what}时状态异常：${STATE_NAME[st.state] || st.state}`);
-      if (performance.now() - t0 > timeoutMs) throw new Error(`${what}超时`);
+      if (st.state !== S.dfuDNBUSY) throw new Error(L(`${what}时状态异常：${STATE_NAME[st.state] || st.state}`, `Unexpected state during ${what.trim()}: ${STATE_NAME[st.state] || st.state}`));
+      if (performance.now() - t0 > timeoutMs) throw new Error(L(`${what}超时`, `${what.trim()} timed out`));
       await sleep(Math.max(st.poll, 2));
     }
   }
@@ -202,10 +206,10 @@ export class DfuSeDevice {
     const start = FLASH_BASE;
     const sectors = this.sectorsFor(start, image.length);
     if (!sectors.length || sectors[sectors.length - 1].start + sectors[sectors.length - 1].size < start + image.length) {
-      throw new Error('镜像超出 Flash 范围');
+      throw new Error(L('镜像超出 Flash 范围', 'The image does not fit in flash'));
     }
     for (const s of sectors) {
-      if (!s.erasable || !s.writable) throw new Error(`扇区 0x${s.start.toString(16)} 不可写（读保护？）`);
+      if (!s.erasable || !s.writable) throw new Error(L(`扇区 0x${s.start.toString(16)} 不可写（读保护？）`, `Sector 0x${s.start.toString(16)} is not writable (read protection?)`));
     }
 
     // erase
@@ -213,7 +217,7 @@ export class DfuSeDevice {
     const eraseTotal = sectors.reduce((a, s) => a + s.size, 0);
     progress('erase', 0, eraseTotal);
     for (const s of sectors) {
-      await this.command(CMD_ERASE, s.start, `擦除 0x${s.start.toString(16)} `);
+      await this.command(CMD_ERASE, s.start, L(`擦除 0x${s.start.toString(16)} `, `erase 0x${s.start.toString(16)}`));
       done += s.size;
       progress('erase', done, eraseTotal);
     }
@@ -221,23 +225,24 @@ export class DfuSeDevice {
     // write: address pointer, then one chunk as block 2 (dfu-util does the same per chunk)
     for (let off = 0; off < image.length; off += this.xfer) {
       const chunk = image.subarray(off, Math.min(off + this.xfer, image.length));
-      await this.command(CMD_SET_ADDRESS, start + off, '设置地址');
+      await this.command(CMD_SET_ADDRESS, start + off, L('设置地址', 'set address'));
       await this.out(DNLOAD, 2, chunk);
-      await this.waitDownload(`写入 0x${(start + off).toString(16)} `);
+      await this.waitDownload(L(`写入 0x${(start + off).toString(16)} `, `write 0x${(start + off).toString(16)}`));
       progress('write', off + chunk.length, image.length);
     }
 
     // read back: address pointer, back to dfuIDLE, then UPLOAD blocks 2, 3, ...
-    await this.command(CMD_SET_ADDRESS, start, '设置地址');
+    await this.command(CMD_SET_ADDRESS, start, L('设置地址', 'set address'));
     await this.out(ABORT, 0);
     for (let off = 0, block = 2; off < image.length; off += this.xfer, block++) {
       const want = Math.min(this.xfer, image.length - off);
       const d = await this.in(UPLOAD, block, this.xfer);
       const got = new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
-      if (got.length < want) throw new Error(`校验时读取 0x${(start + off).toString(16)} 不完整`);
+      if (got.length < want) throw new Error(L(`校验时读取 0x${(start + off).toString(16)} 不完整`, `Short read at 0x${(start + off).toString(16)} during verify`));
       for (let i = 0; i < want; i++) {
         if (got[i] !== image[off + i]) {
-          throw new Error(`校验失败：0x${(start + off + i).toString(16)} 写入 0x${image[off + i].toString(16)}，读回 0x${got[i].toString(16)}`);
+          throw new Error(L(`校验失败：0x${(start + off + i).toString(16)} 写入 0x${image[off + i].toString(16)}，读回 0x${got[i].toString(16)}`,
+            `Verify failed at 0x${(start + off + i).toString(16)}: wrote 0x${image[off + i].toString(16)}, read back 0x${got[i].toString(16)}`));
         }
       }
       progress('verify', off + want, image.length);
@@ -246,7 +251,7 @@ export class DfuSeDevice {
 
     // leave: address = start of the application, zero-length DNLOAD, GETSTATUS -> manifest + reset
     progress('leave', 0, 1);
-    await this.command(CMD_SET_ADDRESS, start, '设置地址');
+    await this.command(CMD_SET_ADDRESS, start, L('设置地址', 'set address'));
     await this.out(DNLOAD, 2, new Uint8Array(0));
     try { await this.getStatus(); } catch (e) { /* the device may already be resetting */ }
     progress('leave', 1, 1);

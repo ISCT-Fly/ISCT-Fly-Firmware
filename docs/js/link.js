@@ -8,6 +8,8 @@
 // SerialLink talks to the firmware's USB virtual COM port through the Web Serial API.
 // DemoLink imitates the firmware in the browser so the page can be tried without a board.
 
+import { L } from './i18n.js';
+
 export const serialSupported = 'serial' in navigator;
 
 export class SerialLink {
@@ -35,7 +37,7 @@ export class SerialLink {
   async readLoop() {
     const decoder = new TextDecoder();
     let pending = '';
-    let reason = '已断开';
+    let reason = L('已断开', 'disconnected');
     try {
       this.reader = this.port.readable.getReader();
       for (;;) {
@@ -51,7 +53,7 @@ export class SerialLink {
         if (pending.length > 8192) pending = ''; // garbage without line ends: do not grow forever
       }
     } catch (e) {
-      if (!this.closing) reason = '连接中断：' + e.message;
+      if (!this.closing) reason = L('连接中断：', 'connection lost: ') + e.message;
     } finally {
       try { this.reader && this.reader.releaseLock(); } catch (e) { /* already released */ }
       if (!this.closing) {
@@ -220,7 +222,10 @@ export class DemoLink {
       return;
     }
     if (c === 'info') {
-      this.onLine('{"k":"hello","fw":"1.1","name":"FlapFC board test","board":"FlapFC 30x30 (演示)","mcu":"STM32F446RET6","uid":"DEMO","hse":1,"servos":3}');
+      this.onLine(JSON.stringify({
+        k: 'hello', fw: '1.1', name: 'FlapFC board test', board: L('FlapFC 30x30 (演示)', 'FlapFC 30x30 (demo)'),
+        mcu: 'STM32F446RET6', uid: 'DEMO', hse: 1, servos: 3,
+      }));
       return;
     }
 
@@ -256,6 +261,6 @@ export class DemoLink {
   async close() {
     clearInterval(this.timer);
     this.timer = null;
-    this.onClose('演示已停止');
+    this.onClose(L('演示已停止', 'demo stopped'));
   }
 }

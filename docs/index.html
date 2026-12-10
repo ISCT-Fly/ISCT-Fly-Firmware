@@ -3,159 +3,160 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FlapFC 测试台</title>
-<meta name="description" content="FlapFC 飞控板网页测试台：通过 USB 实时查看传感器数据、IMU 姿态，控制电机和舵机。">
+<title data-en="FlapFC Test Bench">FlapFC 测试台</title>
+<meta name="description" content="FlapFC 飞控板网页测试台：通过 USB 实时查看传感器数据、IMU 姿态，控制电机和舵机。" data-en-content="FlapFC flight controller web test bench: live sensor data and IMU attitude over USB, motor and servo control.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <header class="topbar">
   <div class="brand">
-    <h1>FlapFC 测试台</h1>
+    <h1 data-en="FlapFC Test Bench">FlapFC 测试台</h1>
     <span class="sub" id="fw-info">未连接</span>
   </div>
   <div class="conn">
     <span class="dot" id="conn-dot" data-state="off" aria-hidden="true"></span>
     <span id="conn-text">未连接</span>
-    <label class="rate">刷新率
+    <label class="rate"><span data-en="Rate">刷新率</span>
       <select id="rate">
         <option value="20">20 Hz</option>
         <option value="50" selected>50 Hz</option>
         <option value="100">100 Hz</option>
       </select>
     </label>
+    <button id="btn-lang" class="btn">English</button>
     <button id="btn-demo" class="btn">演示数据</button>
     <button id="btn-connect" class="btn primary">连接板子</button>
   </div>
 </header>
 
-<div class="notice" id="no-serial" hidden>
+<div class="notice" id="no-serial" hidden data-en="This browser does not support Web Serial, so it cannot connect to the board. Open this page in desktop Chrome or Edge; “Demo data” still works.">
   当前浏览器不支持 Web Serial，无法直接连接板子。请用电脑版 Chrome 或 Edge 打开本页；“演示数据”仍可使用。
 </div>
 
 <main>
 
-<section class="modules" aria-label="模块状态">
-  <h2 class="visually-hidden">模块状态</h2>
+<section class="modules" aria-label="模块状态" data-en-aria-label="Module status">
+  <h2 class="visually-hidden" data-en="Module status">模块状态</h2>
   <ul id="chips" class="chips"></ul>
-  <p class="hint" id="chips-hint">模块状态来自自检结果和实时数据。连接后会自动读取上一次自检报告。</p>
+  <p class="hint" id="chips-hint" data-en="Module status comes from the self-test results and the live data. The last self-test report is read automatically after connecting.">模块状态来自自检结果和实时数据。连接后会自动读取上一次自检报告。</p>
 </section>
 
 <div class="grid">
 
   <section class="card span-3" id="card-fw">
-    <header><h2>固件更新</h2><span class="badge" id="fw-badge" data-s="unknown">–</span></header>
+    <header><h2 data-en="Firmware update">固件更新</h2><span class="badge" id="fw-badge" data-s="unknown">–</span></header>
     <div class="fw">
       <dl class="kv fw-kv">
-        <dt>板子上的固件</dt><dd id="fw-board">未连接</dd>
-        <dt>最新发布</dt><dd id="fw-latest">读取中…</dd>
+        <dt data-en="On the board">板子上的固件</dt><dd id="fw-board">未连接</dd>
+        <dt data-en="Latest release">最新发布</dt><dd id="fw-latest">读取中…</dd>
       </dl>
       <div class="fw-actions">
         <div class="row-ctl">
           <button class="btn primary" id="btn-flash" disabled>烧录最新固件</button>
-          <button class="btn" id="btn-flash-file" disabled>烧录本地 .bin 文件…</button>
-          <button class="btn" id="btn-flash-cancel" hidden>取消</button>
+          <button class="btn" id="btn-flash-file" disabled data-en="Flash a local .bin file…">烧录本地 .bin 文件…</button>
+          <button class="btn" id="btn-flash-cancel" hidden data-en="Cancel">取消</button>
           <input type="file" id="fw-file" accept=".bin,application/octet-stream" hidden>
         </div>
         <div class="meter fw-progress" id="fw-progress" hidden><span></span></div>
-        <p class="fw-status" id="fw-status" aria-live="polite" data-s="warning">页面脚本还没有加载。按钮一直是灰色的话，按 Cmd+Shift+R（Windows：Ctrl+F5）强制刷新。</p>
+        <p class="fw-status" id="fw-status" aria-live="polite" data-s="warning">页面脚本还没有加载。按钮一直是灰色的话，按 Cmd+Shift+R（Windows：Ctrl+F5）强制刷新。<br>The page scripts have not loaded. If the buttons stay grey, press Cmd+Shift+R (Windows: Ctrl+F5) to reload.</p>
       </div>
     </div>
-    <p class="hint">板子已连接时一键完成：网页让板子进入 Bootloader，擦除、写入、读回校验，板子重启后自动重新连接，大约 15 秒。第一次烧录时浏览器会弹窗，选择 “STM32 BOOTLOADER” 即可，以后不再询问。全新的空白板子，或固件跑不起来时：按住 BOOT 插上 USB，再点按钮。烧录中途断开也不会变砖，按住 BOOT 重新插 USB 再烧一次就好。</p>
+    <p class="hint" data-en="With the board connected this is one click: the page puts the board into its bootloader, erases, writes and reads back to verify, then the board restarts and the page reconnects, in about 15 s. On the first flash the browser asks which device to allow: choose “STM32 BOOTLOADER”; it will not ask again. For a blank board, or firmware that does not start: hold BOOT while plugging in USB, then click the button. An interrupted flash cannot brick the board: hold BOOT, plug USB in again and flash once more.">板子已连接时一键完成：网页让板子进入 Bootloader，擦除、写入、读回校验，板子重启后自动重新连接，大约 15 秒。第一次烧录时浏览器会弹窗，选择 “STM32 BOOTLOADER” 即可，以后不再询问。全新的空白板子，或固件跑不起来时：按住 BOOT 插上 USB，再点按钮。烧录中途断开也不会变砖，按住 BOOT 重新插 USB 再烧一次就好。</p>
   </section>
 
   <section class="card span-2" id="card-att">
-    <header><h2>IMU 姿态</h2><span class="badge" id="imu-badge" data-s="unknown">无数据</span></header>
+    <header><h2 data-en="IMU attitude">IMU 姿态</h2><span class="badge" id="imu-badge" data-s="unknown">无数据</span></header>
     <div class="att">
-      <canvas id="view3d" width="520" height="360" role="img" aria-label="板子姿态三维示意"></canvas>
+      <canvas id="view3d" width="520" height="360" role="img" aria-label="板子姿态三维示意" data-en-aria-label="3D view of the board's attitude"></canvas>
       <div class="att-side">
         <div class="tiles">
-          <div class="tile"><span class="label">横滚 Roll</span><span class="value" id="v-roll">–</span></div>
-          <div class="tile"><span class="label">俯仰 Pitch</span><span class="value" id="v-pitch">–</span></div>
-          <div class="tile"><span class="label">航向 Yaw</span><span class="value" id="v-yaw">–</span></div>
+          <div class="tile"><span class="label" data-en="Roll">横滚 Roll</span><span class="value" id="v-roll">–</span></div>
+          <div class="tile"><span class="label" data-en="Pitch">俯仰 Pitch</span><span class="value" id="v-pitch">–</span></div>
+          <div class="tile"><span class="label" data-en="Yaw">航向 Yaw</span><span class="value" id="v-yaw">–</span></div>
           <div class="tile"><span class="label">|a|</span><span class="value" id="v-anorm">–</span></div>
-          <div class="tile"><span class="label">IMU 温度</span><span class="value" id="v-imut">–</span></div>
+          <div class="tile"><span class="label" data-en="IMU temp.">IMU 温度</span><span class="value" id="v-imut">–</span></div>
         </div>
-        <button class="btn" id="btn-yaw0">航向归零</button>
-        <p class="hint">坐标轴是 BMI088 芯片自身的 X/Y/Z。姿态由网页根据陀螺仪和加速度计融合得到；没有磁力计，航向会缓慢漂移。</p>
+        <button class="btn" id="btn-yaw0" data-en="Zero yaw">航向归零</button>
+        <p class="hint" data-en="The axes are the BMI088 chip's own X/Y/Z. The page fuses gyro and accelerometer data into the attitude; with no magnetometer, yaw drifts slowly.">坐标轴是 BMI088 芯片自身的 X/Y/Z。姿态由网页根据陀螺仪和加速度计融合得到；没有磁力计，航向会缓慢漂移。</p>
       </div>
     </div>
   </section>
 
   <section class="card span-2">
-    <header><h2>加速度</h2><span class="unit">g</span></header>
+    <header><h2 data-en="Acceleration">加速度</h2><span class="unit">g</span></header>
     <div class="legend" id="lg-acc"></div>
     <div class="chart"><canvas id="ch-acc"></canvas><div class="tip" hidden></div></div>
   </section>
 
   <section class="card span-2">
-    <header><h2>角速度</h2><span class="unit">°/s</span></header>
+    <header><h2 data-en="Angular rate">角速度</h2><span class="unit">°/s</span></header>
     <div class="legend" id="lg-gyro"></div>
     <div class="chart"><canvas id="ch-gyro"></canvas><div class="tip" hidden></div></div>
   </section>
 
   <section class="card span-2">
-    <header><h2>气压计 BMP388</h2><span class="badge" id="baro-badge" data-s="unknown">无数据</span></header>
+    <header><h2 data-en="Barometer BMP388">气压计 BMP388</h2><span class="badge" id="baro-badge" data-s="unknown">无数据</span></header>
     <div class="tiles row">
-      <div class="tile"><span class="label">气压</span><span class="value" id="v-press">–</span></div>
-      <div class="tile"><span class="label">温度</span><span class="value" id="v-barot">–</span></div>
-      <div class="tile"><span class="label">相对高度</span><span class="value" id="v-alt">–</span></div>
+      <div class="tile"><span class="label" data-en="Pressure">气压</span><span class="value" id="v-press">–</span></div>
+      <div class="tile"><span class="label" data-en="Temperature">温度</span><span class="value" id="v-barot">–</span></div>
+      <div class="tile"><span class="label" data-en="Rel. altitude">相对高度</span><span class="value" id="v-alt">–</span></div>
     </div>
-    <p class="chart-title">相对高度（米，相对连接时的气压）</p>
+    <p class="chart-title" data-en="Relative altitude (m, from the pressure when connecting)">相对高度（米，相对连接时的气压）</p>
     <div class="chart short"><canvas id="ch-alt"></canvas><div class="tip" hidden></div></div>
   </section>
 
   <section class="card">
-    <header><h2>电源</h2></header>
-    <div class="tile wide"><span class="label">电池 VSYS</span><span class="value" id="v-vsys">–</span></div>
-    <div class="meter" id="bat-meter" data-level="none" role="img" aria-label="电池电压"><span></span></div>
+    <header><h2 data-en="Power">电源</h2></header>
+    <div class="tile wide"><span class="label" data-en="Battery VSYS">电池 VSYS</span><span class="value" id="v-vsys">–</span></div>
+    <div class="meter" id="bat-meter" data-level="none" role="img" aria-label="电池电压" data-en-aria-label="Battery voltage"><span></span></div>
     <div class="meter-scale"><span>3.0 V</span><span>4.2 V</span></div>
     <dl class="kv">
-      <dt>3V3（VDDA）</dt><dd id="v-vdda">–</dd>
-      <dt>MCU 温度</dt><dd id="v-mcut">–</dd>
-      <dt>USB 供电</dt><dd id="v-vbus">–</dd>
-      <dt>充电</dt><dd id="v-chg">–</dd>
+      <dt data-en="3V3 (VDDA)">3V3（VDDA）</dt><dd id="v-vdda">–</dd>
+      <dt data-en="MCU temp.">MCU 温度</dt><dd id="v-mcut">–</dd>
+      <dt data-en="USB power">USB 供电</dt><dd id="v-vbus">–</dd>
+      <dt data-en="Charging">充电</dt><dd id="v-chg">–</dd>
     </dl>
   </section>
 
   <section class="card">
-    <header><h2>测距 VL53L1X</h2><span class="badge" id="tof-badge" data-s="unknown">无数据</span></header>
+    <header><h2 data-en="Ranging VL53L1X">测距 VL53L1X</h2><span class="badge" id="tof-badge" data-s="unknown">无数据</span></header>
     <p id="tof-text" class="body">–</p>
-    <p class="hint">当前固件只检查芯片是否在线（型号 ID、XSHUT 控制），尚未实现测距，所以这里没有距离读数。</p>
+    <p class="hint" data-en="The current firmware only checks that the chip answers (model ID, XSHUT control). Ranging is not implemented yet, so there is no distance reading here.">当前固件只检查芯片是否在线（型号 ID、XSHUT 控制），尚未实现测距，所以这里没有距离读数。</p>
   </section>
 
   <section class="card">
-    <header><h2>编码器</h2></header>
+    <header><h2 data-en="Encoder">编码器</h2></header>
     <div class="tiles row">
-      <div class="tile"><span class="label">计数</span><span class="value" id="v-enc">–</span></div>
-      <div class="tile"><span class="label">速度</span><span class="value" id="v-encrate">–</span></div>
+      <div class="tile"><span class="label" data-en="Count">计数</span><span class="value" id="v-enc">–</span></div>
+      <div class="tile"><span class="label" data-en="Speed">速度</span><span class="value" id="v-encrate">–</span></div>
     </div>
     <dl class="kv">
-      <dt>A 相（PC6）</dt><dd id="v-enca">–</dd>
-      <dt>B 相（PC7）</dt><dd id="v-encb">–</dd>
+      <dt data-en="Phase A (PC6)">A 相（PC6）</dt><dd id="v-enca">–</dd>
+      <dt data-en="Phase B (PC7)">B 相（PC7）</dt><dd id="v-encb">–</dd>
     </dl>
-    <p class="hint">转动轴，计数应随方向增减。</p>
+    <p class="hint" data-en="Turn the shaft: the count should go up or down with the direction.">转动轴，计数应随方向增减。</p>
   </section>
 
   <section class="card span-3">
-    <header><h2>中断线</h2></header>
+    <header><h2 data-en="Interrupt lines">中断线</h2></header>
     <table class="tbl" id="irq-table">
-      <thead><tr><th>信号</th><th>引脚</th><th class="num">实测频率</th><th>预期</th><th>状态</th></tr></thead>
+      <thead><tr><th data-en="Signal">信号</th><th data-en="Pin">引脚</th><th class="num" data-en="Measured rate">实测频率</th><th data-en="Expected">预期</th><th data-en="Status">状态</th></tr></thead>
       <tbody></tbody>
     </table>
   </section>
 
   <section class="card span-3" id="card-act">
-    <header><h2>执行器</h2><span class="badge" id="arm-badge" data-s="unknown">电机已上锁</span></header>
+    <header><h2 data-en="Actuators">执行器</h2><span class="badge" id="arm-badge" data-s="unknown">电机已上锁</span></header>
     <div class="act">
       <div class="motor">
-        <h3>电机</h3>
-        <p class="notice rf-lock" id="rf-lock" hidden>地面站正在通过无线控制电机和舵机，这里的控制已锁定。关掉地面站（或断开 UNO）1 秒后恢复。</p>
-        <p class="hint">电机直接接在电池上。解锁后拖动滑块即转；网页停止发送指令 0.6 秒后固件会自动停机并上锁（把本页切到后台也会触发）。按 Esc 可立即停止。</p>
+        <h3 data-en="Motor">电机</h3>
+        <p class="notice rf-lock" id="rf-lock" hidden data-en="The ground station is controlling the motor and servos over the radio, so these controls are locked. They unlock 1 s after the ground station is closed (or the UNO is unplugged).">地面站正在通过无线控制电机和舵机，这里的控制已锁定。关掉地面站（或断开 UNO）1 秒后恢复。</p>
+        <p class="hint" data-en="The motor runs straight from the battery. Once armed it turns as soon as you move the slider. If the page stops sending for 0.6 s, the firmware stops the motor and disarms (this also happens when the tab goes to the background). Press Esc to stop at once.">电机直接接在电池上。解锁后拖动滑块即转；网页停止发送指令 0.6 秒后固件会自动停机并上锁（把本页切到后台也会触发）。按 Esc 可立即停止。</p>
         <div class="row-ctl">
           <button class="btn" id="btn-arm" disabled>解锁电机</button>
-          <button class="btn danger" id="btn-stop" disabled>停止</button>
-          <label class="cap">上限
+          <button class="btn danger" id="btn-stop" disabled data-en="Stop">停止</button>
+          <label class="cap"><span data-en="Limit">上限</span>
             <select id="motor-cap">
               <option value="20">20%</option>
               <option value="30" selected>30%</option>
@@ -165,55 +166,55 @@
           </label>
         </div>
         <label class="slider">
-          <span>占空比 <strong id="motor-val">0%</strong></span>
+          <span><span data-en="Duty">占空比</span> <strong id="motor-val">0%</strong></span>
           <input type="range" id="motor" min="0" max="30" step="1" value="0" disabled>
         </label>
-        <p class="readback">板子实际输出：<strong id="motor-actual">–</strong></p>
+        <p class="readback"><span data-en="Board output: ">板子实际输出：</span><strong id="motor-actual">–</strong></p>
       </div>
       <div class="servos">
-        <h3>舵机</h3>
-        <p class="hint">舵机电源是电池电压（VSYS），只插 USB、电源开关关着时舵机没有电。</p>
+        <h3 data-en="Servos">舵机</h3>
+        <p class="hint" data-en="Servos are powered from the battery voltage (VSYS): with only USB plugged in and the power switch off, they get no power.">舵机电源是电池电压（VSYS），只插 USB、电源开关关着时舵机没有电。</p>
         <div id="servo-rows"></div>
         <div class="row-ctl">
-          <button class="btn" id="btn-servo-center" disabled>全部居中</button>
-          <button class="btn" id="btn-servo-off" disabled>全部关闭</button>
+          <button class="btn" id="btn-servo-center" disabled data-en="Center all">全部居中</button>
+          <button class="btn" id="btn-servo-off" disabled data-en="All off">全部关闭</button>
         </div>
       </div>
     </div>
   </section>
 
   <section class="card span-3">
-    <header><h2>自检</h2><span class="sub" id="test-summary"></span></header>
+    <header><h2 data-en="Self-test">自检</h2><span class="sub" id="test-summary"></span></header>
     <div class="row-ctl" id="test-buttons">
-      <button class="btn primary" data-test="" disabled>运行全部自检</button>
+      <button class="btn primary" data-test="" disabled data-en="Run full self-test">运行全部自检</button>
       <button class="btn" data-test="imu" disabled>IMU</button>
-      <button class="btn" data-test="baro" disabled>气压计</button>
+      <button class="btn" data-test="baro" disabled data-en="Barometer">气压计</button>
       <button class="btn" data-test="tof" disabled>ToF</button>
-      <button class="btn" data-test="rf" disabled>无线</button>
-      <button class="btn" data-test="sd" disabled>SD 卡</button>
-      <button class="btn" data-test="power" disabled>电源</button>
-      <button class="btn" data-cmd="sdw" disabled>SD 写入验证</button>
+      <button class="btn" data-test="rf" disabled data-en="Radio">无线</button>
+      <button class="btn" data-test="sd" disabled data-en="SD card">SD 卡</button>
+      <button class="btn" data-test="power" disabled data-en="Power">电源</button>
+      <button class="btn" data-cmd="sdw" disabled data-en="SD write check">SD 写入验证</button>
     </div>
-    <p class="hint">自检期间实时数据会暂停几秒，电机会被固件强制停止。</p>
+    <p class="hint" data-en="During a test the live data pauses for a few seconds and the firmware stops the motor.">自检期间实时数据会暂停几秒，电机会被固件强制停止。</p>
     <table class="tbl" id="test-table">
-      <thead><tr><th>结果</th><th>项目</th><th>详情</th></tr></thead>
+      <thead><tr><th data-en="Result">结果</th><th data-en="Item">项目</th><th data-en="Details">详情</th></tr></thead>
       <tbody><tr class="empty"><td colspan="3">还没有自检结果</td></tr></tbody>
     </table>
   </section>
 
   <section class="card span-3">
-    <header><h2>无线 2.4 GHz 能量扫描</h2><button class="btn" id="btn-rfscan" disabled>开始扫描</button></header>
-    <p class="hint">nRF24L01+ 在每个信道上检测是否有强于 −64 dBm 的信号（Wi-Fi、蓝牙等）。有柱子说明接收通路和天线在工作。</p>
+    <header><h2 data-en="2.4 GHz radio energy scan">无线 2.4 GHz 能量扫描</h2><button class="btn" id="btn-rfscan" disabled data-en="Start scan">开始扫描</button></header>
+    <p class="hint" data-en="The nRF24L01+ checks each channel for a signal stronger than −64 dBm (Wi-Fi, Bluetooth, …). Bars mean the receive path and the antenna work.">nRF24L01+ 在每个信道上检测是否有强于 −64 dBm 的信号（Wi-Fi、蓝牙等）。有柱子说明接收通路和天线在工作。</p>
     <p class="chart-title" id="rf-title">各信道检测到信号的次数</p>
     <div class="chart short"><canvas id="ch-rf"></canvas><div class="tip" hidden></div></div>
   </section>
 
   <section class="card span-3">
-    <header><h2>控制台</h2><button class="btn" id="btn-clear">清空</button></header>
+    <header><h2 data-en="Console">控制台</h2><button class="btn" id="btn-clear" data-en="Clear">清空</button></header>
     <pre id="log" class="log" aria-live="off"></pre>
     <form id="cmd-form" class="cmd">
-      <input id="cmd" type="text" autocomplete="off" spellcheck="false" placeholder="输入命令后回车，例如 help" disabled>
-      <button class="btn" type="submit" id="btn-send" disabled>发送</button>
+      <input id="cmd" type="text" autocomplete="off" spellcheck="false" placeholder="输入命令后回车，例如 help" data-en-placeholder="Type a command and press Enter, e.g. help" disabled>
+      <button class="btn" type="submit" id="btn-send" disabled data-en="Send">发送</button>
     </form>
   </section>
 
@@ -221,7 +222,7 @@
 </main>
 
 <footer>
-  <p>配套固件见本仓库 <code>src/</code>。需要电脑版 Chrome 或 Edge（Web Serial）。数据只在浏览器和板子之间传输，不会上传。</p>
+  <p data-en-html="Firmware source: &lt;code&gt;src/&lt;/code&gt; in this repository. Needs desktop Chrome or Edge (Web Serial). Data only travels between the browser and the board; nothing is uploaded.">配套固件见本仓库 <code>src/</code>。需要电脑版 Chrome 或 Edge（Web Serial）。数据只在浏览器和板子之间传输，不会上传。</p>
 </footer>
 
 <script type="module" src="js/app.js"></script>

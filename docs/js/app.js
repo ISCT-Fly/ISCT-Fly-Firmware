@@ -7,6 +7,7 @@ import { Ahrs } from './ahrs.js';
 import { drawBoard } from './board3d.js';
 import { StripChart, ChannelBars } from './charts.js';
 import { initFlasher } from './flasher.js';
+import { L, bi, onLang, initLangButton } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const MOTOR_RESEND_MS = 150;   // the firmware stops the motor after 600 ms without a set-point
@@ -15,41 +16,41 @@ const SERVO_SEND_MS = 40;
 // ---------------------------------------------------------------- static description of the board
 
 const MODULES = [
-  { id: 'hse', name: '晶振', match: /^HSE/ },
-  { id: 'pwr', name: '电源', match: /^(3V3|VSYS)/ },
-  { id: 'i2c', name: 'I2C 总线', match: /^I2C idle/ },
-  { id: 'imu', name: 'IMU', match: /^(BMI088|ACC_INT|GYRO_INT)/ },
-  { id: 'baro', name: '气压计', match: /^(BMP388|BARO_INT)/ },
-  { id: 'tof', name: 'ToF', match: /^(VL53L1X|TOF_)/ },
-  { id: 'rf', name: '无线', match: /^(nRF24|RF_IRQ)/ },
-  { id: 'sd', name: 'SD 卡', match: /^SD / },
-  { id: 'usb', name: 'USB', match: /^(USB CDC|VBUS_DET)/ },
+  { id: 'hse', name: ['晶振', 'Crystal'], match: /^HSE/ },
+  { id: 'pwr', name: ['电源', 'Power'], match: /^(3V3|VSYS)/ },
+  { id: 'i2c', name: ['I2C 总线', 'I2C bus'], match: /^I2C idle/ },
+  { id: 'imu', name: ['IMU', 'IMU'], match: /^(BMI088|ACC_INT|GYRO_INT)/ },
+  { id: 'baro', name: ['气压计', 'Barometer'], match: /^(BMP388|BARO_INT)/ },
+  { id: 'tof', name: ['ToF', 'ToF'], match: /^(VL53L1X|TOF_)/ },
+  { id: 'rf', name: ['无线', 'Radio'], match: /^(nRF24|RF_IRQ)/ },
+  { id: 'sd', name: ['SD 卡', 'SD card'], match: /^SD / },
+  { id: 'usb', name: ['USB', 'USB'], match: /^(USB CDC|VBUS_DET)/ },
 ];
 
-// index = position in the firmware's "iq" array
+// index = position in the firmware's "iq" array; [Chinese, English] text pairs
 const IRQS = [
-  { i: 3, name: '加速度计 INT1', pin: 'PB12', range: [30, 130], expect: '约 100 Hz' },
-  { i: 2, name: '陀螺仪 INT3', pin: 'PB7', range: [700, 1300], expect: '约 1000 Hz' },
-  { i: 4, name: '气压计 INT', pin: 'PC15', range: [35, 65], expect: '约 50 Hz' },
-  { i: 0, name: 'ToF GPIO1', pin: 'PB0', range: null, expect: '0（未启用测距）' },
-  { i: 1, name: '无线 IRQ', pin: 'PC4', range: null, expect: '地面站在发时约 100 Hz，否则 0' },
+  { i: 3, name: ['加速度计 INT1', 'Accel INT1'], pin: 'PB12', range: [30, 130], expect: ['约 100 Hz', '≈ 100 Hz'] },
+  { i: 2, name: ['陀螺仪 INT3', 'Gyro INT3'], pin: 'PB7', range: [700, 1300], expect: ['约 1000 Hz', '≈ 1000 Hz'] },
+  { i: 4, name: ['气压计 INT', 'Baro INT'], pin: 'PC15', range: [35, 65], expect: ['约 50 Hz', '≈ 50 Hz'] },
+  { i: 0, name: ['ToF GPIO1', 'ToF GPIO1'], pin: 'PB0', range: null, expect: ['0（未启用测距）', '0 (ranging not enabled)'] },
+  { i: 1, name: ['无线 IRQ', 'Radio IRQ'], pin: 'PC4', range: null, expect: ['地面站在发时约 100 Hz，否则 0', '≈ 100 Hz while the ground station transmits, else 0'] },
 ];
 
 const SERVO_PINS = ['PA0', 'PA1', 'PA2'];
-const AXES = [
-  { name: 'X 轴', color: '--series-1' },
-  { name: 'Y 轴', color: '--series-2' },
-  { name: 'Z 轴', color: '--series-3' },
-];
+// name is read by the charts' tooltips, so it follows the page language
+const AXES = ['X', 'Y', 'Z'].map((a, k) => ({
+  zh: `${a} 轴`, en: `${a} axis`, color: `--series-${k + 1}`,
+  get name() { return L(this.zh, this.en); },
+}));
 
 const RANK = { unknown: 0, good: 1, warning: 2, critical: 3 };
 const ICON = { unknown: '–', good: '✓', warning: '!', critical: '✕' };
-const STATE_TEXT = { unknown: '未测', good: '正常', warning: '警告', critical: '异常' };
+const STATE_TEXT = { unknown: ['未测', 'untested'], good: ['正常', 'OK'], warning: ['警告', 'warning'], critical: ['异常', 'fault'] };
 const TAG = {
-  PASS: { s: 'good', text: '通过' },
-  WARN: { s: 'warning', text: '警告' },
-  FAIL: { s: 'critical', text: '失败' },
-  INFO: { s: 'unknown', text: '信息' },
+  PASS: { s: 'good', text: ['通过', 'Pass'] },
+  WARN: { s: 'warning', text: ['警告', 'Warn'] },
+  FAIL: { s: 'critical', text: ['失败', 'Fail'] },
+  INFO: { s: 'unknown', text: ['信息', 'Info'] },
 };
 
 // ---------------------------------------------------------------- state
@@ -79,7 +80,7 @@ const servoDue = [0, 0, 0];
 
 const accChart = new StripChart($('ch-acc'), { series: AXES, symmetric: true, minSpan: 2.4, digits: 3, unit: 'g' });
 const gyroChart = new StripChart($('ch-gyro'), { series: AXES, symmetric: true, minSpan: 40, digits: 1, unit: '°/s' });
-const altChart = new StripChart($('ch-alt'), { series: [{ name: '相对高度', color: '--series-1' }], windowSec: 30, minSpan: 1, digits: 2, unit: 'm' });
+const altChart = new StripChart($('ch-alt'), { series: [{ get name() { return L('相对高度', 'Rel. altitude'); }, color: '--series-1' }], windowSec: 30, minSpan: 1, digits: 2, unit: 'm' });
 const rfBars = new ChannelBars($('ch-rf'));
 
 function buildLegend(el, prefix) {
@@ -90,7 +91,7 @@ function buildLegend(el, prefix) {
     key.className = 'key';
     key.style.background = `var(${a.color})`;
     const name = document.createElement('span');
-    name.textContent = a.name;
+    bi(name, a.zh, a.en);
     const val = document.createElement('span');
     val.className = 'val';
     val.id = `${prefix}-${k}`;
@@ -143,7 +144,7 @@ for (const m of MODULES) {
   li.className = 'chip';
   li.dataset.s = 'unknown';
   const name = document.createElement('span');
-  name.textContent = m.name;
+  bi(name, ...m.name);
   const state = document.createElement('span');
   state.className = 'state';
   li.append(icon('unknown'), name, state);
@@ -175,7 +176,7 @@ function renderChips() {
       li.firstElementChild.dataset.s = s;
       li.firstElementChild.textContent = ICON[s];
     }
-    li.lastElementChild.textContent = STATE_TEXT[s];
+    li.lastElementChild.textContent = L(...STATE_TEXT[s]);
   }
 }
 
@@ -189,14 +190,14 @@ function renderResults() {
     tr.className = 'empty';
     const td = tr.insertCell();
     td.colSpan = 3;
-    td.textContent = '还没有自检结果';
+    td.textContent = L('还没有自检结果', 'No self-test results yet');
     return;
   }
   for (const [item, r] of results) {
     const tr = body.insertRow();
     const res = tr.insertCell();
     res.className = 'res';
-    res.append(icon(TAG[r.tag].s), TAG[r.tag].text);
+    res.append(icon(TAG[r.tag].s), L(...TAG[r.tag].text));
     tr.insertCell().textContent = item;
     const d = tr.insertCell();
     d.className = 'detail';
@@ -207,7 +208,7 @@ function renderResults() {
 function parseReportLine(line) {
   if (/^==== .*self-test ====/.test(line)) {
     results.clear();
-    setText('test-summary', '');
+    bi($('test-summary'), '', '');
     renderResults();
     return;
   }
@@ -219,7 +220,7 @@ function parseReportLine(line) {
     return;
   }
   const s = /^---- (\d+) passed, (\d+) warnings, (\d+) failed ----/.exec(line);
-  if (s) setText('test-summary', `通过 ${s[1]} 项 · 警告 ${s[2]} 项 · 失败 ${s[3]} 项`);
+  if (s) bi($('test-summary'), `通过 ${s[1]} 项 · 警告 ${s[2]} 项 · 失败 ${s[3]} 项`, `${s[1]} passed · ${s[2]} warning${s[2] === '1' ? '' : 's'} · ${s[3]} failed`);
   if (/^RESULT:/.test(line)) testing = false;
 }
 
@@ -230,11 +231,12 @@ function handleLine(line) {
     let msg;
     try { msg = JSON.parse(line); } catch (e) { log(line); return; }
     if (msg.k === 'hello') {
-      setText('fw-info', `${msg.board} · 固件 v${msg.fw}${msg.git ? ` (${msg.git})` : ''} · ${msg.mcu}`);
+      const git = msg.git ? ` (${msg.git})` : '';
+      bi($('fw-info'), `${msg.board} · 固件 v${msg.fw}${git} · ${msg.mcu}`, `${msg.board} · firmware v${msg.fw}${git} · ${msg.mcu}`);
       flasher.setBoard(msg);
     } else if (msg.k === 'rfscan') {
       rfBars.set(msg.hits, msg.reps);
-      setText('rf-title', `各信道检测到信号的次数（每个信道扫描 ${msg.reps} 次）`);
+      bi($('rf-title'), `各信道检测到信号的次数（每个信道扫描 ${msg.reps} 次）`, `Signal detections per channel (${msg.reps} scans each)`);
       $('btn-rfscan').disabled = false;
     } else if (typeof msg.t === 'number') {
       onFrame(msg);
@@ -320,19 +322,23 @@ function rateOf(pick) {
 
 // ---------------------------------------------------------------- rendering
 
+const NO_DATA = () => L('无数据', 'No data');
+const ONLINE = () => L('在线', 'Online');
+const NO_ANSWER = () => L('无应答', 'No response');
+
 const fmt = (v, d, unit = '') => (v == null || Number.isNaN(v) ? '–' : v.toFixed(d) + unit);
 
 function buildIrqTable() {
   const body = $('irq-table').tBodies[0];
   for (const q of IRQS) {
     const tr = body.insertRow();
-    tr.insertCell().textContent = q.name;
+    bi(tr.insertCell(), ...q.name);
     tr.insertCell().textContent = q.pin;
     const hz = tr.insertCell();
     hz.className = 'num';
     hz.id = `irq-hz-${q.i}`;
     hz.textContent = '–';
-    tr.insertCell().textContent = q.expect;
+    bi(tr.insertCell(), ...q.expect);
     const st = tr.insertCell();
     st.className = 'res';
     st.id = `irq-st-${q.i}`;
@@ -347,10 +353,10 @@ function renderIrq() {
     setText(`irq-hz-${q.i}`, hz == null ? '–' : `${hz.toFixed(0)} Hz`);
     let s = 'unknown', text = '–';
     if (hz != null) {
-      if (!q.range) { s = 'unknown'; text = hz < 1 ? '空闲' : '有脉冲'; }
-      else if (hz >= q.range[0] && hz <= q.range[1]) { s = 'good'; text = '正常'; }
-      else if (hz < 1) { s = 'critical'; text = '无脉冲'; }
-      else { s = 'warning'; text = '频率异常'; }
+      if (!q.range) { s = 'unknown'; text = hz < 1 ? L('空闲', 'idle') : L('有脉冲', 'pulses'); }
+      else if (hz >= q.range[0] && hz <= q.range[1]) { s = 'good'; text = L('正常', 'OK'); }
+      else if (hz < 1) { s = 'critical'; text = L('无脉冲', 'no pulses'); }
+      else { s = 'warning'; text = L('频率异常', 'rate out of range'); }
     }
     const cell = $(`irq-st-${q.i}`);
     if (cell.dataset.key !== s + text) {
@@ -366,10 +372,10 @@ function renderNumbers() {
 
   // connection line
   const dot = $('conn-dot');
-  if (mode === 'off') { dot.dataset.state = 'off'; setText('conn-text', '未连接'); }
-  else if (testing) { dot.dataset.state = mode === 'demo' ? 'demo' : 'on'; setText('conn-text', '正在运行测试，实时数据暂停…'); }
-  else if (stale) { dot.dataset.state = 'stale'; setText('conn-text', '已连接，但没有收到数据'); }
-  else { dot.dataset.state = mode === 'demo' ? 'demo' : 'on'; setText('conn-text', mode === 'demo' ? '演示数据（未连接板子）' : '已连接'); }
+  if (mode === 'off') { dot.dataset.state = 'off'; setText('conn-text', L('未连接', 'Not connected')); }
+  else if (testing) { dot.dataset.state = mode === 'demo' ? 'demo' : 'on'; setText('conn-text', L('正在运行测试，实时数据暂停…', 'Running a test, live data paused…')); }
+  else if (stale) { dot.dataset.state = 'stale'; setText('conn-text', L('已连接，但没有收到数据', 'Connected, but no data is arriving')); }
+  else { dot.dataset.state = mode === 'demo' ? 'demo' : 'on'; setText('conn-text', mode === 'demo' ? L('演示数据（未连接板子）', 'Demo data (no board connected)') : L('已连接', 'Connected')); }
 
   // IMU
   const e = m && m.a && ahrs.started ? ahrs.euler() : null;
@@ -382,17 +388,17 @@ function renderNumbers() {
     setText(`lv-acc-${k}`, m && m.a ? fmt(m.a[k], 3) : '–');
     setText(`lv-gyro-${k}`, m && m.g ? fmt(m.g[k], 1) : '–');
   }
-  if (!m) setBadge('imu-badge', 'unknown', '无数据');
-  else if (m.a) setBadge('imu-badge', 'good', '在线');
-  else setBadge('imu-badge', 'critical', '无应答');
+  if (!m) setBadge('imu-badge', 'unknown', NO_DATA());
+  else if (m.a) setBadge('imu-badge', 'good', ONLINE());
+  else setBadge('imu-badge', 'critical', NO_ANSWER());
 
   // barometer
   setText('v-press', m && m.p != null ? fmt(m.p / 100, 2, ' hPa') : '–');
   setText('v-barot', m ? fmt(m.bt, 1, ' °C') : '–');
   setText('v-alt', m ? fmt(m.alt, 2, ' m') : '–');
-  if (!m) setBadge('baro-badge', 'unknown', '无数据');
-  else if (m.p != null) setBadge('baro-badge', 'good', '在线');
-  else setBadge('baro-badge', 'critical', '无应答');
+  if (!m) setBadge('baro-badge', 'unknown', NO_DATA());
+  else if (m.p != null) setBadge('baro-badge', 'good', ONLINE());
+  else setBadge('baro-badge', 'critical', NO_ANSWER());
 
   // power
   const meter = $('bat-meter');
@@ -402,36 +408,39 @@ function renderNumbers() {
     meter.firstElementChild.style.width = '0';
   } else {
     const off = m.vs < 0.5;
-    setText('v-vsys', off ? '0 V（开关关闭或未接电池）' : fmt(m.vs, 2, ' V'));
+    setText('v-vsys', off ? L('0 V（开关关闭或未接电池）', '0 V (switch off or no battery)') : fmt(m.vs, 2, ' V'));
     meter.dataset.level = off ? 'none' : m.vs < 3.3 ? 'critical' : m.vs < 3.5 ? 'warning' : 'normal';
     meter.firstElementChild.style.width = `${Math.max(0, Math.min(100, ((m.vs - 3.0) / 1.2) * 100))}%`;
   }
   setText('v-vdda', m ? fmt(m.vd, 3, ' V') : '–');
   setText('v-mcut', m ? fmt(m.mt, 0, ' °C') : '–');
-  setText('v-vbus', m ? (m.vb ? '已插入' : '未插入') : '–');
-  setText('v-chg', m ? (m.vb ? (m.ch ? '未充电 / 已充满' : '充电中') : '–') : '–');
+  setText('v-vbus', m ? (m.vb ? L('已插入', 'present') : L('未插入', 'absent')) : '–');
+  setText('v-chg', m ? (m.vb ? (m.ch ? L('未充电 / 已充满', 'not charging / full') : L('充电中', 'charging')) : '–') : '–');
 
   // ToF
-  if (!m) { setBadge('tof-badge', 'unknown', '无数据'); setText('tof-text', '–'); }
-  else if (m.tof) { setBadge('tof-badge', 'good', '在线'); setText('tof-text', '芯片应答正常，型号 ID 正确（0xEACC）。'); }
-  else { setBadge('tof-badge', 'critical', '无应答'); setText('tof-text', 'I2C 地址 0x29 没有应答或型号 ID 不对。'); }
+  if (!m) { setBadge('tof-badge', 'unknown', NO_DATA()); setText('tof-text', '–'); }
+  else if (m.tof) { setBadge('tof-badge', 'good', ONLINE()); setText('tof-text', L('芯片应答正常，型号 ID 正确（0xEACC）。', 'The chip answers with the correct model ID (0xEACC).')); }
+  else { setBadge('tof-badge', 'critical', NO_ANSWER()); setText('tof-text', L('I2C 地址 0x29 没有应答或型号 ID 不对。', 'No answer at I2C address 0x29, or the model ID is wrong.')); }
 
   // encoder
   setText('v-enc', m ? String(m.en) : '–');
   const er = rateOf((a, b) => (((b.en - a.en + 32768) & 0xffff) - 32768));
   setText('v-encrate', m && er != null ? `${er.toFixed(0)} /s` : '–');
-  setText('v-enca', m ? (m.ea ? '高' : '低') : '–');
-  setText('v-encb', m ? (m.eb ? '高' : '低') : '–');
+  setText('v-enca', m ? (m.ea ? L('高', 'high') : L('低', 'low')) : '–');
+  setText('v-encb', m ? (m.eb ? L('高', 'high') : L('低', 'low')) : '–');
 
   renderIrq();
 
   // actuators: what the board says it is really doing
   setText('motor-actual', m ? `${(m.m / 10).toFixed(1)}%` : '–');
-  for (let k = 0; k < 3; k++) setText(`servo-act-${k}`, m ? (m.s[k] ? `${m.s[k]} µs` : '无脉冲') : '–');
-  if (!m) setBadge('arm-badge', 'unknown', '未连接');
-  else if (m.ro) setBadge('arm-badge', 'warning', m.rk ? '无线遥控中 · KILL' : `无线遥控中 · ${m.rr} 帧/秒${m.ar ? ' · 已解锁' : ''}`);
-  else if (m.ar) setBadge('arm-badge', 'warning', '电机已解锁');
-  else setBadge('arm-badge', 'good', '电机已上锁');
+  for (let k = 0; k < 3; k++) setText(`servo-act-${k}`, m ? (m.s[k] ? `${m.s[k]} µs` : L('无脉冲', 'no pulses')) : '–');
+  if (!m) setBadge('arm-badge', 'unknown', L('未连接', 'Not connected'));
+  else if (m.ro) {
+    setBadge('arm-badge', 'warning', m.rk
+      ? L('无线遥控中 · KILL', 'Radio control · KILL')
+      : L(`无线遥控中 · ${m.rr} 帧/秒${m.ar ? ' · 已解锁' : ''}`, `Radio control · ${m.rr} frames/s${m.ar ? ' · armed' : ''}`));
+  } else if (m.ar) setBadge('arm-badge', 'warning', L('电机已解锁', 'Motor armed'));
+  else setBadge('arm-badge', 'good', L('电机已上锁', 'Motor disarmed'));
 
   renderChips();
 }
@@ -469,7 +478,7 @@ function runBlocking(cmd) {
 function setArmed(on) {
   armed = on;
   if (on) armedAt = performance.now();
-  $('btn-arm').textContent = on ? '上锁' : '解锁电机';
+  bi($('btn-arm'), on ? '上锁' : '解锁电机', on ? 'Disarm' : 'Arm motor');
   $('btn-arm').classList.toggle('active', on);
   $('motor').disabled = !on;
   $('btn-stop').disabled = !on;
@@ -516,14 +525,16 @@ function buildServos() {
     const row = document.createElement('div');
     row.className = 'servo-row';
     const name = document.createElement('span');
-    name.textContent = `舵机 ${k + 1}`;
+    bi(name, `舵机 ${k + 1}`, `Servo ${k + 1}`);
     name.title = SERVO_PINS[k];
     const slider = document.createElement('input');
     slider.type = 'range';
     slider.min = 500; slider.max = 2500; slider.step = 10; slider.value = 1500;
     slider.id = `servo-${k}`;
     slider.disabled = true;
-    slider.setAttribute('aria-label', `舵机 ${k + 1} 脉宽`);
+    slider.dataset.zhAriaLabel = `舵机 ${k + 1} 脉宽`;
+    slider.dataset.enAriaLabel = `Servo ${k + 1} pulse width`;
+    slider.setAttribute('aria-label', L(slider.dataset.zhAriaLabel, slider.dataset.enAriaLabel));
     const us = document.createElement('span');
     us.className = 'us';
     us.id = `servo-us-${k}`;
@@ -531,11 +542,13 @@ function buildServos() {
     const btn = document.createElement('button');
     btn.className = 'btn';
     btn.id = `servo-on-${k}`;
-    btn.textContent = '输出：关';
+    bi(btn, '输出：关', 'Output: off');
     btn.disabled = true;
     const out = document.createElement('span');
     out.className = 'out';
-    out.append(`${SERVO_PINS[k]} 实际输出：`);
+    const outLabel = document.createElement('span');
+    bi(outLabel, `${SERVO_PINS[k]} 实际输出：`, `${SERVO_PINS[k]} output: `);
+    out.append(outLabel);
     const act = document.createElement('span');
     act.id = `servo-act-${k}`;
     act.textContent = '–';
@@ -558,7 +571,7 @@ buildServos();
 function setServo(k, on) {
   servoOn[k] = on;
   const btn = $(`servo-on-${k}`);
-  btn.textContent = on ? '输出：开' : '输出：关';
+  bi(btn, on ? '输出：开' : '输出：关', on ? 'Output: on' : 'Output: off');
   btn.classList.toggle('active', on);
   send(`S ${k + 1} ${on ? $(`servo-${k}`).value : 0}`, true);
 }
@@ -582,7 +595,7 @@ for (const b of document.querySelectorAll('#test-buttons button')) {
 }
 $('btn-rfscan').addEventListener('click', () => {
   $('btn-rfscan').disabled = true;
-  setText('rf-title', '扫描中，约需 3 秒…');
+  bi($('rf-title'), '扫描中，约需 3 秒…', 'Scanning, about 3 s…');
   runBlocking('rfscan');
   setTimeout(() => { $('btn-rfscan').disabled = mode === 'off'; }, 8000);
 });
@@ -606,8 +619,8 @@ function setControls(on) {
   }
   if (!on) { rfLocked = false; $('rf-lock').hidden = true; }
   setActuatorsEnabled(on);
-  $('btn-connect').textContent = mode === 'serial' ? '断开' : '连接板子';
-  $('btn-demo').textContent = mode === 'demo' ? '停止演示' : '演示数据';
+  bi($('btn-connect'), mode === 'serial' ? '断开' : '连接板子', mode === 'serial' ? 'Disconnect' : 'Connect board');
+  bi($('btn-demo'), mode === 'demo' ? '停止演示' : '演示数据', mode === 'demo' ? 'Stop demo' : 'Demo data');
   $('btn-demo').classList.toggle('active', mode === 'demo');
 }
 
@@ -620,9 +633,9 @@ async function start(newLink, newMode) {
     link = null;
     mode = 'off';
     setArmed(false);
-    for (let k = 0; k < 3; k++) { servoOn[k] = false; $(`servo-on-${k}`).textContent = '输出：关'; $(`servo-on-${k}`).classList.remove('active'); }
+    for (let k = 0; k < 3; k++) { servoOn[k] = false; bi($(`servo-on-${k}`), '输出：关', 'Output: off'); $(`servo-on-${k}`).classList.remove('active'); }
     setControls(false);
-    setText('fw-info', '未连接');
+    bi($('fw-info'), '未连接', 'Not connected');
     flasher.setConnected(false);
     log(`— ${reason} —`, 'tx');
   };
@@ -630,7 +643,7 @@ async function start(newLink, newMode) {
     await link.open();
   } catch (e) {
     link = null;
-    if (e.name !== 'NotFoundError') log(`无法打开串口：${e.message}`, 'tx'); // NotFoundError = picker cancelled
+    if (e.name !== 'NotFoundError') log(L(`无法打开串口：${e.message}`, `Could not open the serial port: ${e.message}`), 'tx'); // NotFoundError = picker cancelled
     return;
   }
   mode = newMode;
@@ -642,7 +655,7 @@ async function start(newLink, newMode) {
   lastFrameAt = performance.now();
   setControls(true);
   flasher.setConnected(newMode === 'serial');
-  log(newMode === 'demo' ? '— 演示数据 —' : '— 已连接 —', 'tx');
+  log(newMode === 'demo' ? L('— 演示数据 —', '— demo data —') : L('— 已连接 —', '— connected —'), 'tx');
 
   // The firmware prints its banner and last report when the port opens; then switch it to
   // machine mode and start the stream.  Ask for the report explicitly if it did not come.
@@ -682,5 +695,11 @@ if (serialSupported) {
   $('btn-connect').disabled = true;
 }
 
+bi($('fw-info'), '未连接', 'Not connected');
+bi($('rf-title'), '各信道检测到信号的次数', 'Signal detections per channel');
+initLangButton($('btn-lang'));
+onLang(() => { renderResults(); renderNumbers(); });
+renderResults();
+setArmed(false);
 setControls(false);
 requestAnimationFrame(tick);

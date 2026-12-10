@@ -2,6 +2,8 @@
 // Chart chrome (grid, axes, text) is read from the CSS custom properties in style.css so
 // light and dark mode stay in one place.
 
+import { L } from './i18n.js';
+
 const varCache = new Map();
 export function cssVar(name) {
   let v = varCache.get(name);
@@ -159,7 +161,7 @@ export class StripChart {
     for (let s = 0; s <= this.windowSec; s += this.windowSec / 2) {
       ctx.textAlign = s === 0 ? 'right' : s === this.windowSec ? 'left' : 'center';
       ctx.fillStyle = cssVar('--muted');
-      ctx.fillText(s === 0 ? '现在' : `−${s} s`, X(tEnd - s), h - PAD.b + 6);
+      ctx.fillText(s === 0 ? L('现在', 'now') : `−${s} s`, X(tEnd - s), h - PAD.b + 6);
     }
 
     // lines
@@ -294,9 +296,9 @@ export class ChannelBars {
       setTip(this.tip, this.box, PAD.l + (hover + 0.5) * slot, (tip) => {
         const t = document.createElement('div');
         t.className = 't';
-        t.textContent = `${this.baseMHz + hover} MHz（信道 ${hover}）`;
+        t.textContent = L(`${this.baseMHz + hover} MHz（信道 ${hover}）`, `${this.baseMHz + hover} MHz (channel ${hover})`);
         tip.append(t);
-        tipRow(tip, null, `${this.values[hover]} / ${this.reps}`, '次检测到信号');
+        tipRow(tip, null, `${this.values[hover]} / ${this.reps}`, L('次检测到信号', 'detections'));
       });
     } else {
       this.tip.hidden = true;

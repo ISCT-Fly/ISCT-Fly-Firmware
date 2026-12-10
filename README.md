@@ -39,6 +39,8 @@ macOS 上烧录和串口都不需要装驱动，串口设备名形如 `/dev/cu.u
 
 **使用**：板子烧好固件、插上 USB 后，用电脑版 **Chrome 或 Edge** 打开页面，点“连接板子”，在弹出的列表里选板子的串口。Safari 和 Firefox 不支持 Web Serial，连不了板子。不接板子时可以点“演示数据”先看看界面。
 
+**语言**：右上角的 “English / 中文” 按钮切换中英文，立即生效，不会断开板子，选择会记在这台电脑的浏览器里。第一次打开时按浏览器语言选（中文浏览器显示中文，其他显示英文）。给别人发英文版可以直接用 `https://isct-fly.github.io/ISCT-Fly-Firmware/?lang=en`。
+
 页面内容：
 
 | 区域 | 用途 |
@@ -237,6 +239,7 @@ docs/                    网页测试台（GitHub Pages 从这个文件夹发布
   js/link.js             Web Serial 连接，以及不接板子时的演示数据
   js/dfu.js              WebUSB DFU：擦除 / 写入 / 校验 STM32 ROM Bootloader
   js/flasher.js          “固件更新”卡片：最新固件、本地文件、进入 Bootloader、重新连接
+  js/i18n.js             中英文切换：L(中文, 英文)、bi()、HTML 的 data-en 属性
   js/ahrs.js             姿态解算（陀螺仪 + 加速度计互补滤波）
   js/board3d.js          三维姿态示意
   js/charts.js           曲线图和柱状图
